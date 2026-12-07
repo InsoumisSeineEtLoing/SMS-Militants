@@ -192,11 +192,56 @@
         .btn-secondary:hover { background-color: #2d3748; }
 
         .sms-item {
-            background: #f7fafc;
+            background: #ffffff;
             border: 1px solid #e2e8f0;
+            border-left: 4px solid #cbd5e0;
             border-radius: 8px;
             padding: 15px;
             margin-bottom: 15px;
+        }
+
+        .group-composer-box {
+            background: #eef6ff;
+            border: 2px dashed #3182ce;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+
+        .group-composer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .group-composer-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #1a365d;
+        }
+
+        .msg-editor-textarea {
+            width: 100%;
+            min-height: 76px;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.92rem;
+            line-height: 1.4;
+            background: #ffffff;
+            margin: 8px 0;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        .msg-editor-textarea:focus {
+            outline: none;
+            border-color: var(--info);
+            box-shadow: 0 0 0 2px rgba(49, 130, 206, 0.15);
         }
 
         .tag {
@@ -213,15 +258,6 @@
         .bg-purple { background-color: var(--purple); }
         .bg-gray { background-color: var(--gray); }
         .bg-info { background-color: var(--info); }
-
-        .message-preview {
-            background: #edf2f7;
-            padding: 10px;
-            border-radius: 6px;
-            font-style: italic;
-            font-size: 0.95rem;
-            margin: 10px 0;
-        }
 
         .actions-flex { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
         .list-group { list-style: none; padding: 0; margin: 0; }
@@ -573,6 +609,7 @@
         }
 
         const GEMINI_WORKER_URL = "https://gemini-sms-proxy.insoumisud77.workers.dev";
+        const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
         function getGeminiKey() {
             return localStorage.getItem('sms_militants_gemini_key') || '';
@@ -597,19 +634,19 @@
         function inferMessageIntent(categoryKey, categoryLabel) {
             const hay = `${categoryKey || ''} ${categoryLabel || ''}`.toLowerCase();
             if (hay.includes('participation') || hay.includes('après') || hay.includes('apres') || hay.includes('bilan') || hay.includes('merci_venue')) {
-                return "Remerciement après participation à l'action (chaleureux, valorisant, court)";
+                return "Merci court après participation";
             }
             if (hay.includes('oui') || hay.includes('confirm') || hay.includes('dispo') || hay.includes('venue')) {
-                return "Remerciement pour avoir dit oui / confirmé sa venue (enthousiaste, clair sur le rdv)";
+                return "Merci court pour confirmation de venue";
             }
             if (hay.includes('relance') || hay.includes('rappel') || hay.includes('veille') || hay.includes('jour')) {
-                return "Relance ou rappel amical et direct pour confirmer ou ne pas oublier le rendez-vous";
+                return "Rappel court et direct du rendez-vous";
             }
-            return "Première invitation / prise de contact mobilisatrice et accueillante";
+            return "Invitation courte et simple";
         }
 
         async function discoverAvailableGeminiModels(apiKey) {
-            const cacheKey = 'sms_militants_gemini_models_v1';
+            const cacheKey = 'sms_militants_gemini_models_v2';
             try {
                 const cached = sessionStorage.getItem(cacheKey);
                 if (cached) {
@@ -637,7 +674,7 @@
                         .filter(Boolean);
 
                     const preferred = [];
-                    const priorities = ['gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
+                    const priorities = [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
                     for (const p of priorities) {
                         if (names.includes(p) && !preferred.includes(p)) preferred.push(p);
                     }
@@ -651,7 +688,7 @@
                 }
             } catch (e) {}
 
-            return ['gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
+            return [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
         }
 
         async function callGeminiWithFallback(apiKey, prompt) {
@@ -709,7 +746,7 @@
                 body: JSON.stringify({
                     prompt,
                     systemInstruction,
-                    model: 'gemini-3.5-flash-lite'
+                    model: GEMINI_MODEL
                 })
             });
             const data = await resp.json().catch(() => ({}));
@@ -723,33 +760,37 @@
             return text;
         }
 
+        function cleanAiOutputText(rawText) {
+            let t = String(rawText || '').trim();
+            t = t.replace(/^["'«»]+|["'«»]+$/g, '').trim();
+            return t;
+        }
+
         async function polishSmsWithAI(rawMessage, contextInfo) {
             const isGroupMode = !!contextInfo.isGroupMessage;
             const rulesText = isGroupMode
-                ? `1. Adapte le ton et la tournure au type de message : ${contextInfo.intent || 'Message collectif pour un groupe'}.
-2. NE METS AUCUN PRÉNOM ni adresse individuelle (pas de "Salut Adrien", pas de "tu" nominatif ciblé sur une seule personne). Parle au groupe ("Salut à tous", "Bonjour à toutes et tous", "On se retrouve...", etc.).
-3. Intègre naturellement l'action (${contextInfo.action || ''}), la date/heure (${contextInfo.date || ''}) et le lieu (${contextInfo.lieu || 'non précisé'}).
-4. Corrige systématiquement la syntaxe, la ponctuation et les prépositions françaises (ex: "à la", "au", "aux", "chez", "à Moret-sur-Loing", "à 18h30"). Si le lieu est vide ou "Lieu non spécifié", n'invente pas de lieu.
-5. Garde un format SMS concis, vivant et prêt à être envoyé, sans guillemets autour de la réponse ni commentaire.`
-                : `1. Adapte le ton et la tournure au type de message : ${contextInfo.intent || 'Message militant'}.
-2. Intègre naturellement le prénom (${contextInfo.prenom || 'la personne'}), l'action (${contextInfo.action || ''}), la date/heure (${contextInfo.date || ''}) et le lieu (${contextInfo.lieu || 'non précisé'}).
-3. Corrige systématiquement la syntaxe, la ponctuation et les prépositions françaises (ex: "à la", "au", "aux", "chez", "à Moret-sur-Loing", "à 18h30"). Si le lieu est vide ou "Lieu non spécifié", n'invente pas de lieu.
-4. Garde un format SMS concis, vivant et prêt à être envoyé, sans guillemets autour de la réponse ni commentaire.`;
+                ? `1. Sois COURT et SIMPLE (1 à 2 phrases max, ~160-240 caractères). N'en rajoute pas, pas de phrases grandiloquentes ni d'enthousiasme excessif.
+2. Intention : ${contextInfo.intent || 'Message collectif'}.
+3. AUCUN prénom ni adresse à une personne en particulier (ex: "Salut à tous,").
+4. Garde l'action (${contextInfo.action || ''}), la date/heure (${contextInfo.date || ''}) et le lieu (${contextInfo.lieu || ''}) si pertinent.
+5. Corrige la syntaxe et les prépositions françaises simplement. Renvoie UNIQUEMENT le SMS final, sans guillemets.`
+                : `1. Sois COURT et SIMPLE (1 à 2 phrases max, ~150-230 caractères). N'en rajoute pas, pas de tournures lourdes ni de bavardage.
+2. Intention : ${contextInfo.intent || 'Message militant'}.
+3. Prénom : ${contextInfo.prenom || ''}. Action : ${contextInfo.action || ''}. Date/heure : ${contextInfo.date || ''}. Lieu : ${contextInfo.lieu || ''}.
+4. Corrige simplement la syntaxe et les prépositions françaises. Renvoie UNIQUEMENT le SMS final, sans guillemets.`;
 
-            const prompt = `Tu es un assistant de rédaction de SMS courts et naturels en français pour une équipe militante locale.
-Rédige ou améliore le SMS en respectant STRICTEMENT ces règles :
+            const prompt = `Rédige un SMS court, naturel et sobre en français :
 ${rulesText}
 
-Message de base / brouillon : ${rawMessage || '(aucun)'}
-Contexte complet : ${JSON.stringify(contextInfo)}`;
+Texte de base : ${rawMessage || '(aucun)'}`;
 
             const localKey = getGeminiKey();
             try {
-                return await callGeminiViaWorker(prompt);
+                return cleanAiOutputText(await callGeminiViaWorker(prompt));
             } catch (e) {
                 if (localKey) {
                     try {
-                        return await callGeminiWithFallback(localKey, prompt);
+                        return cleanAiOutputText(await callGeminiWithFallback(localKey, prompt));
                     } catch (fallbackErr) {
                         console.error("Erreur IA (Worker + fallback):", e, fallbackErr);
                     }
@@ -776,6 +817,8 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
         let activeCampaignSorts = {};
         let expandedCampaigns = {};
         let campaignSearches = {};
+        let groupDraftMessages = {};
+        let groupSelectedCategories = {};
         let globalStatStatusFilter = 'all';
 
         let currentTab = 'upcoming';
@@ -1213,6 +1256,20 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
             renderCampaigns();
         }
 
+        function escapeHtmlAttr(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function updateIndividualMessageEdit(eventId, index, newText) {
+            if (!campaigns[eventId] || !campaigns[eventId].queue[index]) return;
+            campaigns[eventId].queue[index].message = newText;
+            db.ref(`campaigns/${eventId}/queue/${index}/message`).set(newText);
+        }
+
         function renderMilitantCardHtml(eventId, item, realIndex) {
             let badgeClass = item.status === 'Participe' ? 'bg-success' : (item.status === 'Refus' ? 'bg-danger' : (item.status === 'Peut-être' ? 'bg-purple' : (item.status === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
             let displayStatus = item.status;
@@ -1259,7 +1316,7 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
                             <button class="delete-btn" onclick="removeMilitantFromCampaign('${eventId}', ${realIndex})" title="Retirer de la campagne" style="font-size:0.7rem;">❌</button>
                         </div>
                     </div>
-                    <div class="message-preview">"${item.message || '(Aucun message généré)'}"</div>
+                    <textarea id="msg_editor_${eventId}_${realIndex}" class="msg-editor-textarea" placeholder="Écrire ou modifier le message pour ${escapeHtmlAttr(item.name || 'ce contact')}..." oninput="updateIndividualMessageEdit('${eventId}', ${realIndex}, this.value)">${escapeHtmlAttr(item.message || '')}</textarea>
                     <div style="display:flex; gap:5px; margin-bottom:8px;">
                         <select id="cat_select_${eventId}_${realIndex}" style="margin-bottom:0; font-size:0.8rem; background:#fff;">${templateOptions}</select>
                         <button onclick="generateMessage('${eventId}', ${realIndex}, false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
@@ -1322,32 +1379,94 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
             return txt.charAt(0).toUpperCase() + txt.slice(1);
         }
 
-        function buildGroupSmsMessage(eventId) {
-            const camp = campaigns[eventId] || {};
-            const groupCatKey = Object.keys(templates).find(k => templates[k] && templates[k].isGroup);
-            const groupList = (groupCatKey && Array.isArray(templates[groupCatKey].list)) ? templates[groupCatKey].list : [];
+        function getDefaultGroupCategoryKey() {
+            const keys = Object.keys(templates || {});
+            const groupKey = keys.find(k => templates[k] && templates[k].isGroup);
+            return groupKey || keys[0] || '';
+        }
 
-            let msg = "";
-            if (groupList.length > 0) {
-                const tpl = groupList[Math.floor(Math.random() * groupList.length)];
-                msg = tpl
+        function buildGroupMessageFromCategory(eventId, catKey) {
+            const camp = campaigns[eventId] || {};
+            const catObj = templates[catKey] || {};
+            const list = Array.isArray(catObj.list) ? catObj.list : [];
+
+            if (list.length > 0) {
+                const tpl = list[Math.floor(Math.random() * list.length)];
+                const msg = tpl
                     .replace(/{prenom}/gi, '')
                     .replace(/{action}/g, camp.name || '')
                     .replace(/{date}/g, camp.date || '')
                     .replace(/{lieu}/g, camp.location || 'sur place');
-                msg = sanitizeGroupMessage(msg);
-            } else {
-                const { filtered } = getFilteredSortedQueue(eventId);
-                msg = sanitizeGroupMessage(filtered[0]?.message || `Mobilisation pour ${camp.name || ''} le ${camp.date || ''}${camp.location ? ' à ' + camp.location : ''}.`);
+                return sanitizeGroupMessage(msg);
             }
-            return msg;
+            return sanitizeGroupMessage(`Mobilisation pour ${camp.name || ''} le ${camp.date || ''}${camp.location ? ' à ' + camp.location : ''}.`);
+        }
+
+        function ensureGroupDraftMessage(eventId) {
+            if (!groupSelectedCategories[eventId] || !templates[groupSelectedCategories[eventId]]) {
+                groupSelectedCategories[eventId] = getDefaultGroupCategoryKey();
+            }
+            if (typeof groupDraftMessages[eventId] !== 'string') {
+                groupDraftMessages[eventId] = buildGroupMessageFromCategory(eventId, groupSelectedCategories[eventId]);
+            }
+            return groupDraftMessages[eventId];
+        }
+
+        function onGroupCategoryChange(eventId, newCatKey) {
+            groupSelectedCategories[eventId] = newCatKey;
+            groupDraftMessages[eventId] = buildGroupMessageFromCategory(eventId, newCatKey);
+            const ta = document.getElementById(`group_msg_editor_${eventId}`);
+            if (ta) ta.value = groupDraftMessages[eventId];
+        }
+
+        function updateGroupDraftText(eventId, newText) {
+            groupDraftMessages[eventId] = newText;
+        }
+
+        function generateGroupMessage(eventId, useAI = false) {
+            const sel = document.getElementById(`group_cat_select_${eventId}`);
+            const catKey = sel ? sel.value : (groupSelectedCategories[eventId] || getDefaultGroupCategoryKey());
+            groupSelectedCategories[eventId] = catKey;
+
+            const catObj = templates[catKey] || {};
+            const catLabel = catObj.label || catKey || 'Message groupe';
+            const camp = campaigns[eventId] || {};
+
+            const ta = document.getElementById(`group_msg_editor_${eventId}`);
+            let currentText = ta ? ta.value : (groupDraftMessages[eventId] || '');
+
+            if (!useAI || !currentText.trim()) {
+                currentText = buildGroupMessageFromCategory(eventId, catKey);
+            }
+
+            if (useAI) {
+                polishSmsWithAI(currentText, {
+                    categorie: catLabel,
+                    isGroupMessage: true,
+                    intent: inferMessageIntent(catKey, catLabel),
+                    action: camp.name || "",
+                    date: camp.date || "",
+                    lieu: camp.location || ""
+                }).then((aiText) => {
+                    const cleaned = sanitizeGroupMessage(aiText);
+                    groupDraftMessages[eventId] = cleaned;
+                    const box = document.getElementById(`group_msg_editor_${eventId}`);
+                    if (box) box.value = cleaned;
+                });
+                return;
+            }
+
+            groupDraftMessages[eventId] = currentText;
+            if (ta) ta.value = currentText;
         }
 
         function sendGroupSmsNative(eventId) {
             const { filtered } = getFilteredSortedQueue(eventId);
             const phones = filtered.map(i => cleanPhone(i.phone)).filter(Boolean);
             if (!phones.length) { alert("Aucun numéro dans la liste filtrée."); return; }
-            const groupMsg = buildGroupSmsMessage(eventId);
+            const ta = document.getElementById(`group_msg_editor_${eventId}`);
+            const groupMsg = (ta ? ta.value : ensureGroupDraftMessage(eventId)).trim();
+            groupDraftMessages[eventId] = groupMsg;
             window.open(`sms:${phones.join(',')}?body=${encodeURIComponent(groupMsg)}`, '_blank');
         }
 
@@ -1496,7 +1615,37 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
 
                 const { filtered } = getFilteredSortedQueue(eventId);
                 let queueHtml = '';
+                let groupComposerHtml = '';
+
                 if(isExpanded) {
+                    const currentGroupText = ensureGroupDraftMessage(eventId);
+                    const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
+                    let groupCatOptions = '';
+                    for (let cat in templates) {
+                        let cLabel = templates[cat]?.label || cat;
+                        let isGrpTag = templates[cat]?.isGroup ? ' [Groupe]' : '';
+                        groupCatOptions += `<option value="${cat}" ${selectedGroupCat === cat ? 'selected' : ''}>${cLabel}${isGrpTag}</option>`;
+                    }
+
+                    groupComposerHtml = `
+                        <div class="group-composer-box">
+                            <div class="group-composer-header">
+                                <span class="group-composer-title">📣 Bloc SMS Groupé (sans prénom — ${filtered.length} ciblés)</span>
+                                <span class="tag bg-info" style="font-size:0.7rem;">Diffusion collective</span>
+                            </div>
+                            <textarea id="group_msg_editor_${eventId}" class="msg-editor-textarea" placeholder="Message groupé (sans prénom)..." oninput="updateGroupDraftText('${eventId}', this.value)">${escapeHtmlAttr(currentGroupText)}</textarea>
+                            <div style="display:flex; gap:5px; margin-bottom:8px;">
+                                <select id="group_cat_select_${eventId}" onchange="onGroupCategoryChange('${eventId}', this.value)" style="margin-bottom:0; font-size:0.8rem; background:#fff;">${groupCatOptions}</select>
+                                <button onclick="generateGroupMessage('${eventId}', false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
+                                <button onclick="generateGroupMessage('${eventId}', true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#6b46c1;">✨ IA</button>
+                            </div>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.78rem; background:#2b6cb0;">📲 Envoyer SMS groupé</button>
+                                <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--purple);">📡 SMSGate (personnalisé)</button>
+                                <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
+                            </div>
+                        </div>`;
+
                     filtered.forEach((item) => {
                         let realIndex = queueList.indexOf(item);
                         queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
@@ -1535,14 +1684,7 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
                                     <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
                                 </div>
 
-                                <div style="background:#edf2f7; padding:10px; border-radius:8px; margin-bottom:12px;">
-                                    <div style="font-size:0.78rem; font-weight:bold; margin-bottom:6px;">📤 Envoi groupé (${filtered.length} ciblés) :</div>
-                                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                        <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--purple);">📡 SMSGate (personnalisé)</button>
-                                        <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.75rem;">📲 SMS groupé</button>
-                                        <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
-                                    </div>
-                                </div>
+                                ${groupComposerHtml}
 
                                 <div style="margin-bottom: 12px;">
                                     <input type="text" placeholder="🔍 Rechercher un militant dans cette campagne..." value="${campaignSearches[eventId] || ''}" oninput="updateCampaignSearch('${eventId}', this.value)" style="margin-bottom:0; font-size:0.85rem; background:#fff;">
@@ -1589,8 +1731,9 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
             const camp = campaigns[eventId];
             const item = camp.queue[index];
 
-            let baseMsg = item.message || "";
-            if (!baseMsg || !useAI) {
+            const editorEl = document.getElementById(`msg_editor_${eventId}_${index}`);
+            let baseMsg = editorEl ? editorEl.value : (item.message || "");
+            if (!baseMsg.trim() || !useAI) {
                 if (list.length > 0) {
                     const randomTpl = list[Math.floor(Math.random() * list.length)];
                     baseMsg = randomTpl
@@ -1627,6 +1770,10 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
         }
 
         function markAsSent(eventId, index, channel = 'SMS') {
+            const editorEl = document.getElementById(`msg_editor_${eventId}_${index}`);
+            if (editorEl && campaigns[eventId]?.queue[index]) {
+                campaigns[eventId].queue[index].message = editorEl.value;
+            }
             const now = new Date();
             const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             const item = campaigns[eventId].queue[index];
