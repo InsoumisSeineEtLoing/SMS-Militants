@@ -717,15 +717,15 @@
             ];
 
             for (const f of fields) {
-      if (!f) continue;
-      const str = String(f);
-      const apMatch = str.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr\/[^\s<>"]*(?:\s+[^\s<>"]+)*/i);
-      if (apMatch) {
-        return apMatch[0];
-      }
-    }
-    return t;
-  }
+                if (!f) continue;
+                const str = String(f);
+                const apMatch = str.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr\/[^\s<>"]*/i);
+                if (apMatch) {
+                    return apMatch[0];
+                }
+            }
+            return "";
+        }
 
         function cleanAiOutputText(txt) {
             return String(txt || '')
@@ -809,13 +809,13 @@
         }
 
         async function polishSmsWithAI(rawMessage, contextInfo) {
-    const isGroupMode = !contextInfo.isGroupMessage;
-    const apLink = (contextInfo.lien || '').trim();
-    const waLink = (contextInfo.whatsapp || '').trim();
-    const linkRules = [
-      apLink ? `Inclus ce lien exact avec la mention "inscris-toi sur action pop : ${apLink}"` : `N'invente aucun lien Action Populaire`,
-      waLink ? `Inclus ce lien exact avec la mention "rejoins la boucle whatsapp : ${waLink}"` : `N'invente aucun lien WhatsApp`
-    ];
+            const isGroupMode = !!contextInfo.isGroupMessage;
+            const apLink = (contextInfo.lien || '').trim();
+            const waLink = (contextInfo.whatsapp || '').trim();
+            const linkRules = [
+                apLink ? `Inclus ce lien exact avec la mention "inscris-toi sur action pop : ${apLink}"` : `N'invente aucun lien Action Populaire`,
+                waLink ? `Inclus ce lien exact avec la mention "rejoins la boucle whatsapp : ${waLink}"` : `N'invente aucun lien WhatsApp`
+            ].join('. ');
 
             const rulesText = isGroupMode
                 ? `1. COURT et direct, sans bavardage ni enthousiasme excessif.
@@ -897,21 +897,34 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             if (gateInput) gateInput.value = getSmsGateUrl();
 
             db.ref('templates').on('value', (snap) => {
-                if(snap.val()) {
+                if (snap.val()) {
                     let data = snap.val();
-                    if(Array.isArray(data)) {
+                    if (Array.isArray(data)) {
                         let fixed = {};
-                        data.forEach((item, idx) => { if(item) fixed["cat_" + idx] = item; });
+                        data.forEach((item, idx) => { if (item) fixed["cat_" + idx] = item; });
                         templates = fixed;
-                    } else { templates = data; }
+                    } else {
+                        templates = data;
+                    }
                     renderTemplates();
                     renderCampaigns();
                 }
             });
-            db.ref('militants').on('value', (snap) => { if(snap.val()) { militants = snap.val(); sortMilitants(); renderUI(); } });
-            db.ref('campaigns').on('value', (snap) => { if(snap.val()) { campaigns = snap.val(); renderUI(); } });
+            db.ref('militants').on('value', (snap) => {
+                if (snap.val()) {
+                    militants = snap.val();
+                    sortMilitants();
+                    renderUI();
+                }
+            });
+            db.ref('campaigns').on('value', (snap) => {
+                if (snap.val()) {
+                    campaigns = snap.val();
+                    renderUI();
+                }
+            });
             db.ref('calendarEvents').on('value', (snap) => {
-                if(snap.val()) {
+                if (snap.val()) {
                     let rawEvents = snap.val();
                     calendarEvents = rawEvents.map(ev => ({
                         ...ev,
@@ -960,13 +973,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 const navBtn = document.getElementById(`nav-btn-${v}`);
                 if (navBtn) navBtn.className = (v === viewName) ? 'drawer-nav-item active' : 'drawer-nav-item';
             });
-            if(document.getElementById('side-drawer').classList.contains('open')) {
+            if (document.getElementById('side-drawer').classList.contains('open')) {
                 toggleDrawer();
             }
-            if(viewName === 'stats') renderDetailedStats();
-            if(viewName === 'campaigns') renderCampaigns();
-            if(viewName === 'templates') renderTemplates();
-            if(viewName === 'militants') renderMilitants();
+            if (viewName === 'stats') renderDetailedStats();
+            if (viewName === 'campaigns') renderCampaigns();
+            if (viewName === 'templates') renderTemplates();
+            if (viewName === 'militants') renderMilitants();
         }
 
         function switchCalendarTab(tab) {
@@ -1003,13 +1016,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function addNewCategory() {
             const label = document.getElementById('new-cat-label').value.trim();
             const isGroup = !!(document.getElementById('new-cat-is-group')?.checked);
-            if(!label) { alert("Saisis un nom de type de message !"); return; }
+            if (!label) { alert("Saisis un nom de type de message !"); return; }
             const key = 'cat_' + Date.now();
-            if(!templates || Array.isArray(templates)) templates = {};
+            if (!templates || Array.isArray(templates)) templates = {};
             templates[key] = { label: label, isGroup: isGroup, list: [] };
             saveData();
             document.getElementById('new-cat-label').value = '';
-            if(document.getElementById('new-cat-is-group')) document.getElementById('new-cat-is-group').checked = false;
+            if (document.getElementById('new-cat-is-group')) document.getElementById('new-cat-is-group').checked = false;
             renderTemplates();
             renderCampaigns();
         }
@@ -1017,18 +1030,18 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function renderTemplates() {
             const container = document.getElementById('templates-list-grouped');
             const select = document.getElementById('template-cat');
-            if(!container || !select) return;
+            if (!container || !select) return;
 
             container.innerHTML = '';
             select.innerHTML = '';
 
-            if(!templates || Array.isArray(templates)) templates = {
+            if (!templates || Array.isArray(templates)) templates = {
                 first: { label: "1e invitation", isGroup: false, list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ?"] }
             };
 
             for (let cat in templates) {
                 let catData = templates[cat];
-                if(!catData) continue;
+                if (!catData) continue;
                 let catLabel = catData.label || cat;
                 let catList = catData.list || [];
 
@@ -1036,7 +1049,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 select.innerHTML += `<option value="${cat}">${catLabel}${catData.isGroup ? ' [Groupe]' : ''}</option>`;
                 container.innerHTML += `<div style="font-weight:bold; margin-top:12px; color:var(--primary-dark); font-size:0.9rem; display:flex; justify-content:space-between; align-items:center;"><span>${catLabel}${isGroupBadge}</span> <button class="delete-btn" onclick="deleteCategory('${cat}')" style="font-size:0.75rem;">Supprimer</button></div>`;
 
-                if(Array.isArray(catList) && catList.length > 0) {
+                if (Array.isArray(catList) && catList.length > 0) {
                     catList.forEach((t, index) => {
                         container.innerHTML += `
                             <div style="display: flex; justify-content: space-between; align-items: center; background:#f7fafc; padding:6px 10px; border-radius:6px; margin-bottom:4px; font-size:0.85rem;">
@@ -1054,18 +1067,24 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         }
 
         function deleteCategory(cat) {
-            if(confirm("Supprimer ce type de message ?")) { delete templates[cat]; saveData(); renderTemplates(); renderCampaigns(); }
+            if (confirm("Supprimer ce type de message ?")) {
+                delete templates[cat];
+                saveData();
+                renderTemplates();
+                renderCampaigns();
+            }
         }
 
         function addTemplate() {
             const cat = document.getElementById('template-cat').value;
             const input = document.getElementById('new-template');
-            if(input.value.trim() !== '') {
-                if(!templates[cat]) templates[cat] = { label: cat, list: [] };
-                if(!templates[cat].list) templates[cat].list = [];
+            if (input.value.trim() !== '') {
+                if (!templates[cat]) templates[cat] = { label: cat, list: [] };
+                if (!templates[cat].list) templates[cat].list = [];
                 templates[cat].list.push(input.value.trim());
                 input.value = '';
-                saveData(); renderTemplates();
+                saveData();
+                renderTemplates();
             }
         }
 
@@ -1074,24 +1093,26 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             let currentText = catData && catData.list ? catData.list[index] : "";
             const newText = prompt("Modifier le modèle :", currentText);
             if (newText !== null && newText.trim() !== "") {
-                if(templates[cat] && templates[cat].list) {
+                if (templates[cat] && templates[cat].list) {
                     templates[cat].list[index] = newText.trim();
-                    saveData(); renderTemplates();
+                    saveData();
+                    renderTemplates();
                 }
             }
         }
 
         function deleteTemplate(cat, index) {
-            if(templates[cat] && templates[cat].list) {
+            if (templates[cat] && templates[cat].list) {
                 templates[cat].list.splice(index, 1);
-                saveData(); renderTemplates();
+                saveData();
+                renderTemplates();
             }
         }
 
         function renderCalendarEvents() {
             const container = document.getElementById('calendar-events-container');
-            if(!container) return;
-            if(!calendarEvents || calendarEvents.length === 0) {
+            if (!container) return;
+            if (!calendarEvents || calendarEvents.length === 0) {
                 container.innerHTML = '<p style="font-size:0.85rem; color: var(--gray);">Aucun événement.</p>';
                 return;
             }
@@ -1113,32 +1134,32 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
             filteredEvents.sort((a, b) => (currentTab === 'upcoming') ? (a.timestamp - b.timestamp) : (b.timestamp - a.timestamp));
 
-            if(filteredEvents.length === 0) {
+            if (filteredEvents.length === 0) {
                 container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune action pour ce filtre.</p>`;
                 return;
             }
 
             let html = '<div class="events-scroll-box">';
             filteredEvents.forEach((ev, idx) => {
-                const safeSummary = (ev.summary || 'Action').replace(/'/g, "\'").replace(/"/g, '&quot;');
+                const safeSummary = (ev.summary || 'Action').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let displayDateStr = ev.date;
                 let displayTimeStr = ev.time || '';
-                if(ev.timestamp) {
+                if (ev.timestamp) {
                     let d = new Date(ev.timestamp);
                     let hours = d.getHours().toString().padStart(2, '0');
                     let minutes = d.getMinutes().toString().padStart(2, '0');
-                    if(ev.time) displayTimeStr = `${hours}h${minutes}`;
+                    if (ev.time) displayTimeStr = `${hours}h${minutes}`;
                 }
 
                 const dateTimeStr = displayTimeStr ? `${displayDateStr} à ${displayTimeStr}` : displayDateStr;
                 const locationStr = ev.location || '';
-                const safeLocation = locationStr.replace(/'/g, "\'").replace(/"/g, '&quot;');
+                const safeLocation = locationStr.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const apLink = extractActionPopulaireLink(ev);
-                const safeApLink = apLink.replace(/'/g, "\'").replace(/"/g, '&quot;');
+                const safeApLink = apLink.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const eventId = "ev_" + (ev.timestamp || idx);
 
                 let activeCampBadge = '';
-                if(campaigns[eventId]) {
+                if (campaigns[eventId]) {
                     let totalM = campaigns[eventId].queue ? campaigns[eventId].queue.length : 0;
                     activeCampBadge = `<div style="margin-top:6px;"><button onclick="goToCampaign('${eventId}')" class="tag bg-success" style="border:none; cursor:pointer; font-size:0.75rem; padding:5px 10px; width:auto;">📋 Campagne active (${totalM} contacts) — Cliquer pour voir</button></div>`;
                 }
@@ -1162,7 +1183,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         }
 
         function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp, apLink = "") {
-            if(militants.length === 0) { alert("Ajoute d'abord des contacts !"); return; }
+            if (militants.length === 0) { alert("Ajoute d'abord des contacts !"); return; }
             launchTargetEventId = eventId;
             launchCachedEventData = {
                 originalName: actionName,
@@ -1211,7 +1232,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         <span style="font-size:0.8rem; color:var(--gray);">(${counts[comp]})</span>
                     </div>`;
             });
-            if(companies.length === 0) {
+            if (companies.length === 0) {
                 html = '<p style="font-size:0.85rem; color:var(--gray); text-align:center; padding:20px;">Aucun libellé trouvé dans les contacts.</p>';
             }
             container.innerHTML = html;
@@ -1244,23 +1265,23 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function renderLaunchMilitantsList() {
             const container = document.getElementById('launch-militants-list');
             const searchInput = document.getElementById('launch-search');
-            if(!container) return;
+            if (!container) return;
 
             let filter = searchInput ? searchInput.value.toLowerCase() : '';
             let selectedTags = [];
             document.querySelectorAll('.launch-tag-checkbox:checked').forEach(cb => selectedTags.push(cb.value));
 
             let existingKeys = [];
-            if(campaigns[launchTargetEventId] && campaigns[launchTargetEventId].queue) {
+            if (campaigns[launchTargetEventId] && campaigns[launchTargetEventId].queue) {
                 existingKeys = campaigns[launchTargetEventId].queue.map(q => getContactKey(q));
             }
 
             let html = '';
             militants.forEach((m, idx) => {
-                if(selectedTags.length > 0 && (!m.company || !selectedTags.includes(m.company))) return;
+                if (selectedTags.length > 0 && (!m.company || !selectedTags.includes(m.company))) return;
 
                 let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone || ''} ${m.email || ''}`.toLowerCase();
-                if(filter && !fullName.includes(filter)) return;
+                if (filter && !fullName.includes(filter)) return;
 
                 let isAlreadyIn = existingKeys.includes(getContactKey(m));
                 let compBadge = m.company ? ` <span class="tag bg-info">${escapeHtmlAttr(m.company)}</span>` : '';
@@ -1290,7 +1311,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             let selectedMilitants = [];
             checkboxes.forEach(cb => {
                 let m = militants[parseInt(cb.value)];
-                if(m) {
+                if (m) {
                     selectedMilitants.push({
                         name: m.name || "",
                         lastname: m.lastname || "",
@@ -1307,7 +1328,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 }
             });
 
-            if(!campaigns[launchTargetEventId]) {
+            if (!campaigns[launchTargetEventId]) {
                 campaigns[launchTargetEventId] = {
                     originalName: launchCachedEventData.originalName,
                     name: launchCachedEventData.name,
@@ -1320,13 +1341,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     queue: selectedMilitants
                 };
             } else {
-                if(!campaigns[launchTargetEventId].actionPopulaireLink && launchCachedEventData?.actionPopulaireLink) {
+                if (!campaigns[launchTargetEventId].actionPopulaireLink && launchCachedEventData?.actionPopulaireLink) {
                     campaigns[launchTargetEventId].actionPopulaireLink = launchCachedEventData.actionPopulaireLink;
                 }
-                if(!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
+                if (!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
                 let currentKeys = campaigns[launchTargetEventId].queue.map(q => getContactKey(q));
                 selectedMilitants.forEach(sm => {
-                    if(!currentKeys.includes(getContactKey(sm))) {
+                    if (!currentKeys.includes(getContactKey(sm))) {
                         campaigns[launchTargetEventId].queue.push(sm);
                     }
                 });
@@ -1343,14 +1364,16 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const newLocation = document.getElementById(`camp_loc_${eventId}`).value.trim();
             const newLink = document.getElementById(`camp_link_${eventId}`)?.value.trim() || '';
             const newWhatsapp = document.getElementById(`camp_wa_${eventId}`)?.value.trim() || '';
-            if(campaigns[eventId]) {
+            if (campaigns[eventId]) {
                 campaigns[eventId].name = newName || campaigns[eventId].name;
                 campaigns[eventId].date = newDate || campaigns[eventId].date;
                 campaigns[eventId].location = newLocation;
                 campaigns[eventId].actionPopulaireLink = newLink;
                 campaigns[eventId].whatsappLink = newWhatsapp;
                 delete groupDraftMessages[eventId];
-                saveData(); alert("Modifications enregistrées pour les messages !"); renderCampaigns();
+                saveData();
+                alert("Modifications enregistrées pour les messages !");
+                renderCampaigns();
             }
         }
 
@@ -1834,7 +1857,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function updateCampaignSearch(eventId, val) {
             campaignSearches[eventId] = val;
             let queueContainer = document.getElementById(`queue_container_${eventId}`);
-            if(!queueContainer) { renderCampaigns(); return; }
+            if (!queueContainer) { renderCampaigns(); return; }
 
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
             let queueHtml = '';
@@ -1848,10 +1871,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
         function renderCampaigns() {
             const container = document.getElementById('campaigns-container');
-            if(!container) return;
+            if (!container) return;
             container.innerHTML = '';
 
-            if(!campaigns || Object.keys(campaigns).length === 0) {
+            if (!campaigns || Object.keys(campaigns).length === 0) {
                 container.innerHTML = '<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne active.</p>';
                 return;
             }
@@ -1863,14 +1886,14 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 let isPast = false;
                 let evTimestamp = camp.timestamp || 0;
 
-                if(evTimestamp > 0 && evTimestamp < now) {
+                if (evTimestamp > 0 && evTimestamp < now) {
                     isPast = true;
-                } else if(camp.rawDate) {
+                } else if (camp.rawDate) {
                     let parts = camp.rawDate.split('/');
-                    if(parts.length === 3) {
+                    if (parts.length === 3) {
                         let evDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
                         evTimestamp = evDate.getTime();
-                        if(evDate.getTime() < now) isPast = true;
+                        if (evDate.getTime() < now) isPast = true;
                     }
                 }
                 return { id, camp, isPast, timestamp: evTimestamp };
@@ -1883,17 +1906,17 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             let count = 0;
 
             campEntries.forEach(({ id: eventId, camp, isPast }) => {
-                if(currentCampTab === 'current' && isPast) return;
-                if(currentCampTab === 'past' && !isPast) return;
+                if (currentCampTab === 'current' && isPast) return;
+                if (currentCampTab === 'past' && !isPast) return;
                 count++;
 
                 let stats = { oui: 0, non: 0, peutetre: 0, attente: 0, contacter: 0 };
                 let queueList = camp.queue || [];
                 queueList.forEach(item => {
-                    if(item.status === 'Participe') stats.oui++;
-                    else if(item.status === 'Refus') stats.non++;
-                    else if(item.status === 'Peut-être') stats.peutetre++;
-                    else if(item.status === 'En attente de réponse') stats.attente++;
+                    if (item.status === 'Participe') stats.oui++;
+                    else if (item.status === 'Refus') stats.non++;
+                    else if (item.status === 'Peut-être') stats.peutetre++;
+                    else if (item.status === 'En attente de réponse') stats.attente++;
                     else stats.contacter++;
                 });
 
@@ -1907,7 +1930,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 let groupComposerHtml = '';
                 let detailsBlockHtml = '';
 
-                if(isExpanded) {
+                if (isExpanded) {
                     const currentGroupText = ensureGroupDraftMessage(eventId);
                     const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
                     const currentApLink = extractActionPopulaireLink(camp);
@@ -2005,11 +2028,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         ` : ''}
                     </div>`;
             });
-            if(count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
+            if (count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
         }
 
         function removeMilitantFromCampaign(eventId, index) {
-            if(confirm("Retirer ce contact de la campagne ?")) {
+            if (confirm("Retirer ce contact de la campagne ?")) {
                 campaigns[eventId].queue.splice(index, 1);
                 saveData();
                 renderCampaigns();
@@ -2087,12 +2110,23 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             histList.push({ date: dateStr, type: channel, message: item.message || "" });
             item.history = histList.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
 
-            if(item.status === 'À contacter') item.status = 'En attente de réponse';
+            if (item.status === 'À contacter') item.status = 'En attente de réponse';
             saveData();
         }
 
-        function setStatus(eventId, index, status) { campaigns[eventId].queue[index].status = status; saveData(); renderCampaigns(); }
-        function deleteCampaign(eventId) { if(confirm("Supprimer cette campagne ?")) { delete campaigns[eventId]; saveData(); renderCampaigns(); } }
+        function setStatus(eventId, index, status) {
+            campaigns[eventId].queue[index].status = status;
+            saveData();
+            renderCampaigns();
+        }
+
+        function deleteCampaign(eventId) {
+            if (confirm("Supprimer cette campagne ?")) {
+                delete campaigns[eventId];
+                saveData();
+                renderCampaigns();
+            }
+        }
 
         function setGlobalStatStatusFilter(status) {
             globalStatStatusFilter = status;
@@ -2104,7 +2138,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const filterLabel = document.getElementById('stat-filter-label');
             const globalContainer = document.getElementById('global-stats-container');
             const detailedContainer = document.getElementById('detailed-stats-container');
-            if(!inputWrapper) return;
+            if (!inputWrapper) return;
 
             let currentSelected = document.getElementById('stat-filter-val')?.value || 'all';
             let periodStart = document.getElementById('stat-period-start')?.value || '';
@@ -2114,14 +2148,14 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             let pEndTime = periodEnd ? new Date(periodEnd).setHours(23,59,59,999) : null;
 
             function isCampInPeriod(camp) {
-                if(!pStartTime && !pEndTime) return true;
+                if (!pStartTime && !pEndTime) return true;
                 let cTime = camp.timestamp || 0;
-                if(camp.rawDate) {
+                if (camp.rawDate) {
                     let parts = camp.rawDate.split('/');
-                    if(parts.length === 3) cTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
+                    if (parts.length === 3) cTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
                 }
-                if(pStartTime && cTime < pStartTime) return false;
-                if(pEndTime && cTime > pEndTime) return false;
+                if (pStartTime && cTime < pStartTime) return false;
+                if (pEndTime && cTime > pEndTime) return false;
                 return true;
             }
 
@@ -2131,9 +2165,9 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 let selectedDateStr = document.getElementById('stat-filter-val').value;
 
                 let targetDateFormatted = "";
-                if(selectedDateStr) {
+                if (selectedDateStr) {
                     let parts = selectedDateStr.split('-');
-                    if(parts.length === 3) targetDateFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
+                    if (parts.length === 3) targetDateFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
                 }
 
                 let totalYes = 0, totalMaybe = 0, totalNo = 0, totalWaiting = 0, totalContact = 0, totalOverall = 0, html = '';
@@ -2147,11 +2181,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         camp.queue.forEach(item => {
                             totalOverall++;
                             let st = item.status;
-                            if(st === 'Participe') { cYes++; totalYes++; }
-                            else if(st === 'Peut-être') { cMaybe++; totalMaybe++; }
-                            else if(st === 'Refus') { cNo++; totalNo++; }
-                            else if(st === 'En attente de réponse') { cWaiting++; totalWaiting++; }
-                            else if(st === 'À contacter') { cContact++; totalContact++; }
+                            if (st === 'Participe') { cYes++; totalYes++; }
+                            else if (st === 'Peut-être') { cMaybe++; totalMaybe++; }
+                            else if (st === 'Refus') { cNo++; totalNo++; }
+                            else if (st === 'En attente de réponse') { cWaiting++; totalWaiting++; }
+                            else if (st === 'À contacter') { cContact++; totalContact++; }
 
                             if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
 
@@ -2162,7 +2196,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         });
                     }
 
-                    if(globalStatStatusFilter !== 'all' && !rows) return;
+                    if (globalStatStatusFilter !== 'all' && !rows) return;
 
                     let cTotal = cYes + cMaybe + cNo + cWaiting + cContact;
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
@@ -2183,12 +2217,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
                 `;
                 detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucune donnée pour cette période/filtre.</p>';
-            }
-
-            else if (currentStatTab === 'action') {
+            } else if (currentStatTab === 'action') {
                 filterLabel.innerText = "Filtrer par action :";
                 let selectHtml = `<select id="stat-filter-val" onchange="renderDetailedStats()" style="background:#fff; margin-bottom:0; font-size:0.85rem;"><option value="all">Toutes les actions</option>`;
-                for(let id in campaigns) {
+                for (let id in campaigns) {
                     if (!isCampInPeriod(campaigns[id])) continue;
                     selectHtml += `<option value="${id}" ${currentSelected === id ? 'selected' : ''}>${campaigns[id].originalName || campaigns[id].name} (${campaigns[id].date})</option>`;
                 }
@@ -2199,18 +2231,18 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 for (let id in campaigns) {
                     let camp = campaigns[id];
                     if (!isCampInPeriod(camp)) continue;
-                    if(currentSelected !== 'all' && currentSelected !== id) continue;
+                    if (currentSelected !== 'all' && currentSelected !== id) continue;
 
                     let cYes = 0, cMaybe = 0, cNo = 0, cWaiting = 0, cContact = 0, rows = '';
-                    if(camp.queue) {
+                    if (camp.queue) {
                         camp.queue.forEach(item => {
                             totalOverall++;
                             let st = item.status;
-                            if(st === 'Participe') { cYes++; totalYes++; }
-                            else if(st === 'Peut-être') { cMaybe++; totalMaybe++; }
-                            else if(st === 'Refus') { cNo++; totalNo++; }
-                            else if(st === 'En attente de réponse') { cWaiting++; totalWaiting++; }
-                            else if(st === 'À contacter') { cContact++; totalContact++; }
+                            if (st === 'Participe') { cYes++; totalYes++; }
+                            else if (st === 'Peut-être') { cMaybe++; totalMaybe++; }
+                            else if (st === 'Refus') { cNo++; totalNo++; }
+                            else if (st === 'En attente de réponse') { cWaiting++; totalWaiting++; }
+                            else if (st === 'À contacter') { cContact++; totalContact++; }
 
                             if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
 
@@ -2221,7 +2253,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         });
                     }
 
-                    if(globalStatStatusFilter !== 'all' && !rows) continue;
+                    if (globalStatStatusFilter !== 'all' && !rows) continue;
 
                     let cTotal = cYes + cMaybe + cNo + cWaiting + cContact;
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
@@ -2240,9 +2272,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
                 `;
                 detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucune donnée.</p>';
-            }
-
-            else if (currentStatTab === 'militant') {
+            } else if (currentStatTab === 'militant') {
                 filterLabel.innerText = "Filtrer par contact :";
 
                 let sortedMilitantsForSelect = [...militants].sort((a, b) => {
@@ -2292,13 +2322,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                                     let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
 
                                     let historyDetails = "";
-                                    if(hList.length > 0) {
+                                    if (hList.length > 0) {
                                         historyDetails = `<ul style="margin:4px 0 0 15px; padding:0; font-size:0.75rem; color:var(--gray);">`;
                                         hList.forEach(h => {
                                             historyDetails += `<li><em>${h.date}</em> [${h.type}] : "${h.message}"</li>`;
                                         });
                                         historyDetails += `</ul>`;
-                                    } else if(item.sentAt) {
+                                    } else if (item.sentAt) {
                                         historyDetails = `<br><span style="font-size:0.75rem; color:var(--gray);">Envoyé le : ${item.sentAt}</span>`;
                                     }
 
@@ -2341,8 +2371,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
         function exportCurrentStatsCSV() {
             let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "NomContact,Libelle,Ville,Telephone,Email,Action,DateAction,StatutContact,NombreEnvois,DernierContact
-";
+            csvContent += "NomContact,Libelle,Ville,Telephone,Email,Action,DateAction,StatutContact,NombreEnvois,DernierContact\n";
 
             Object.values(campaigns).forEach(camp => {
                 if (camp.queue) {
@@ -2363,8 +2392,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                             `${smsCount}`,
                             `"${item.sentAt || 'Jamais'}"`
                         ];
-                        csvContent += row.join(",") + "
-";
+                        csvContent += row.join(",") + "\n";
                     });
                 }
             });
@@ -2379,11 +2407,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         }
 
         function cleanPhone(phone) {
-            if(!phone) return "";
+            if (!phone) return "";
             let cleaned = phone.replace(/[^0-9+]/g, '');
-            if(cleaned.startsWith('+33')) {
+            if (cleaned.startsWith('+33')) {
                 cleaned = '0' + cleaned.slice(3);
-            } else if(cleaned.startsWith('33') && cleaned.length === 11) {
+            } else if (cleaned.startsWith('33') && cleaned.length === 11) {
                 cleaned = '0' + cleaned.slice(2);
             }
             return cleaned;
@@ -2444,22 +2472,22 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const email = document.getElementById('m-email').value.trim();
             let phone = cleanPhone(document.getElementById('m-phone').value);
 
-            if(!name && !email && !phone) { alert("Indique au moins un prénom, un téléphone ou un e-mail."); return; }
-            if(!phone && !email) { alert("Ajoute au moins un numéro de téléphone ou une adresse e-mail."); return; }
+            if (!name && !email && !phone) { alert("Indique au moins un prénom, un téléphone ou un e-mail."); return; }
+            if (!phone && !email) { alert("Ajoute au moins un numéro de téléphone ou une adresse e-mail."); return; }
 
             const res = upsertContactRecord({ name, lastname, company, city, phone, email });
-            if(res === 'duplicate') {
+            if (res === 'duplicate') {
                 alert("⚠ Ce contact (même numéro ou même e-mail) est déjà dans le carnet !");
                 return;
             }
 
             sortMilitants();
-            document.getElementById('m-name').value='';
-            document.getElementById('m-lastname').value='';
-            document.getElementById('m-company').value='';
-            document.getElementById('m-city').value='';
-            document.getElementById('m-phone').value='';
-            document.getElementById('m-email').value='';
+            document.getElementById('m-name').value = '';
+            document.getElementById('m-lastname').value = '';
+            document.getElementById('m-company').value = '';
+            document.getElementById('m-city').value = '';
+            document.getElementById('m-phone').value = '';
+            document.getElementById('m-email').value = '';
             saveData();
             renderMilitants();
         }
@@ -2534,7 +2562,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const mContainer = document.getElementById('militants-ul');
             const summaryContainer = document.getElementById('militants-label-summary');
             const searchInput = document.getElementById('militant-search');
-            if(!mContainer) return;
+            if (!mContainer) return;
 
             const labelCounts = {};
             let noLabelCount = 0;
@@ -2556,7 +2584,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 let pillsHtml = `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === 'all' ? 'active' : ''}" onclick="setMilitantLabelFilter('all')">Tous (${militants.length})</button>`;
                 sortedLabels.forEach(lbl => {
                     const isAct = activeMilitantLabelFilter === lbl;
-                    pillsHtml += `<button type="button" class="label-pill-btn ${isAct ? 'active' : ''}" onclick="setMilitantLabelFilter('${escapeHtmlAttr(lbl).replace(/'/g, "\'")}')">${escapeHtmlAttr(lbl)} (${labelCounts[lbl]})</button>`;
+                    pillsHtml += `<button type="button" class="label-pill-btn ${isAct ? 'active' : ''}" onclick="setMilitantLabelFilter('${escapeHtmlAttr(lbl).replace(/'/g, "\\'")}')">${escapeHtmlAttr(lbl)} (${labelCounts[lbl]})</button>`;
                 });
                 if (noLabelCount > 0) {
                     pillsHtml += `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === '__none__' ? 'active' : ''}" onclick="setMilitantLabelFilter('__none__')">Sans libellé (${noLabelCount})</button>`;
@@ -2597,12 +2625,16 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         </div>
                     </li>`;
             });
-            if(filtered.length === 0) {
+            if (filtered.length === 0) {
                 mContainer.innerHTML = '<li style="padding:10px; font-size:0.85rem; color:var(--gray); text-align:center;">Aucun contact trouvé.</li>';
             }
         }
 
-        function deleteMilitant(index) { militants.splice(index, 1); saveData(); renderMilitants(); }
+        function deleteMilitant(index) {
+            militants.splice(index, 1);
+            saveData();
+            renderMilitants();
+        }
 
         function parseCSVLine(text) {
             let result = [];
@@ -2634,14 +2666,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
             const reader = new FileReader();
             reader.onload = function(evt) {
-                let lines = evt.target.result.split('
-');
+                let lines = evt.target.result.split(/\r?\n/);
                 let addedCount = 0;
                 let updatedCount = 0;
                 let dupCount = 0;
                 let noChannelCount = 0;
 
-                if(lines.length < 2) { alert("Fichier CSV vide ou invalide."); return; }
+                if (lines.length < 2) { alert("Fichier CSV vide ou invalide."); return; }
                 let headers = parseCSVLine(lines[0]);
 
                 let fnIdx = headers.indexOf('First Name');
@@ -2652,7 +2683,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
                 for (let i = 1; i < lines.length; i++) {
                     let line = lines[i].trim();
-                    if(!line) continue;
+                    if (!line) continue;
 
                     let cols = parseCSVLine(line);
                     let name = fnIdx !== -1 ? cols[fnIdx] : (cols[0] || "");
@@ -2661,12 +2692,12 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     let city = cityIdx !== -1 ? cols[cityIdx] : (cols[3] || "");
                     let email = emailIdx !== -1 ? cols[emailIdx] : "";
 
-                    if(!email) {
+                    if (!email) {
                         const foundMail = cols.find(c => c && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
                         if (foundMail) email = foundMail;
                     }
 
-                    if(!name && !email) continue;
+                    if (!name && !email) continue;
 
                     let phone = "";
                     for (let j = 0; j < cols.length; j++) {
@@ -2694,17 +2725,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 sortMilitants();
                 saveData();
                 renderMilitants();
-                alert(`Import terminé !
-- Ajoutés : ${addedCount}
-- Mis à jour : ${updatedCount}
-- Doublons inchangés : ${dupCount}
-- Sans téléphone ni e-mail rejetés : ${noChannelCount}`);
+                alert(`Import terminé !\n- Ajoutés : ${addedCount}\n- Mis à jour : ${updatedCount}\n- Doublons inchangés : ${dupCount}\n- Sans téléphone ni e-mail rejetés : ${noChannelCount}`);
                 fileInput.value = '';
             };
             reader.readAsText(file);
         }
     </script>
-<script>
+    <script>
         let deferredInstallPrompt = null;
 
         function createFallbackAppIconDataUrl(size = 512) {
@@ -2847,6 +2874,6 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 } catch (e) {}
             }
         });
-</script>
+    </script>
 </body>
 </html>
