@@ -637,7 +637,7 @@
                         .filter(Boolean);
 
                     const preferred = [];
-                    const priorities = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
+                    const priorities = ['gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
                     for (const p of priorities) {
                         if (names.includes(p) && !preferred.includes(p)) preferred.push(p);
                     }
@@ -651,7 +651,7 @@
                 }
             } catch (e) {}
 
-            return ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+            return ['gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
         }
 
         async function callGeminiWithFallback(apiKey, prompt) {
@@ -709,7 +709,7 @@
                 body: JSON.stringify({
                     prompt,
                     systemInstruction,
-                    model: 'gemini-2.5-flash'
+                    model: 'gemini-3.5-flash-lite'
                 })
             });
             const data = await resp.json().catch(() => ({}));
