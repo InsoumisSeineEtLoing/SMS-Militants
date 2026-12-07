@@ -36,7 +36,7 @@ async function fetchAllContacts(accessToken) {
 
     do {
         const url = new URL('https://people.googleapis.com/v1/people/me/connections');
-        url.searchParams.set('personFields', 'names,organizations,phoneNumbers,emailAddresses');
+        url.searchParams.set('personFields', 'names,organizations,phoneNumbers,emailAddresses,addresses');
         url.searchParams.set('pageSize', '1000');
         if (pageToken) {
             url.searchParams.set('pageToken', pageToken);
@@ -63,15 +63,17 @@ async function fetchAllContacts(accessToken) {
         const primaryOrg = (person.organizations && person.organizations[0]) || {};
         const primaryPhone = (person.phoneNumbers && person.phoneNumbers[0]) || {};
         const primaryEmail = (person.emailAddresses && person.emailAddresses[0]) || {};
+        const primaryAddress = (person.addresses && person.addresses[0]) || {};
 
         return {
-            nom: primaryName.familyName || "",
-            prenom: primaryName.givenName || "",
-            entreprise: primaryOrg.name || "",
-            numero: primaryPhone.value || "",
-            mail: primaryEmail.value || ""
+            name: primaryName.givenName || "",
+            lastname: primaryName.familyName || "",
+            company: primaryOrg.name || "",
+            city: primaryAddress.city || "",
+            phone: primaryPhone.value || "",
+            email: primaryEmail.value || ""
         };
-    }).filter(c => c.nom || c.prenom || c.entreprise || c.numero || c.mail);
+    }).filter(c => c.name || c.lastname || c.company || c.city || c.phone || c.email);
 }
 
 async function sync() {
@@ -84,13 +86,13 @@ async function sync() {
     const contacts = await fetchAllContacts(accessToken);
 
     contacts.sort((a, b) => {
-        const nomA = `${a.nom} ${a.prenom}`.trim().toLowerCase();
-        const nomB = `${b.nom} ${b.prenom}`.trim().toLowerCase();
+        const nomA = `${a.name} ${a.lastname}`.trim().toLowerCase();
+        const nomB = `${b.name} ${b.lastname}`.trim().toLowerCase();
         return nomA.localeCompare(nomB, 'fr');
     });
 
-    console.log(`Envoi de ${contacts.length} contacts vers Firebase...`);
-    const firebaseRes = await fetch(`${dbUrl}/contacts.json`, {
+    console.log(`Envoi de ${contacts.length} contacts vers Firebase (/googleContactsSync.json)...`);
+    const firebaseRes = await fetch(`${dbUrl}/googleContactsSync.json`, {
         method: 'PUT',
         body: JSON.stringify(contacts),
         headers: { 'Content-Type': 'application/json' }
