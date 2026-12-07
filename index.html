@@ -422,7 +422,6 @@
         </div>
         <button id="nav-btn-agenda" class="drawer-nav-item active" onclick="switchView('agenda')">📅 Agenda</button>
         <button id="nav-btn-campaigns" class="drawer-nav-item" onclick="switchView('campaigns')">📋 Campagnes</button>
-        <button id="nav-btn-launch" class="drawer-nav-item" onclick="switchView('launch')">🚀 Lancer Campagne</button>
         <button id="nav-btn-templates" class="drawer-nav-item" onclick="switchView('templates')">💬 Messages Types</button>
         <button id="nav-btn-militants" class="drawer-nav-item" onclick="switchView('militants')">👥 Contacts</button>
         <button id="nav-btn-stats" class="drawer-nav-item" onclick="switchView('stats')">📊 Statistiques</button>
@@ -447,7 +446,7 @@
             </div>
         </div>
 
-        <!-- 2. PAGE DÉDIÉE : LANCER / COMPLÉTER UNE CAMPAGNE -->
+        <!-- 2. SÉLECTION DES CONTACTS POUR UNE CAMPAGNE -->
         <div id="view-launch" class="view-section">
             <div class="card">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -701,27 +700,48 @@
             alert(val ? "URL passerelle SMSGate enregistrée sur cet appareil." : "URL passerelle effacée.");
         }
 
+        function collectStringsDeep(val, out = [], depth = 0) {
+            if (!val || depth > 4) return out;
+            if (typeof val === 'string' || typeof val === 'number') {
+                out.push(String(val));
+            } else if (Array.isArray(val)) {
+                val.forEach(v => collectStringsDeep(v, out, depth + 1));
+            } else if (typeof val === 'object') {
+                Object.values(val).forEach(v => collectStringsDeep(v, out, depth + 1));
+            }
+            return out;
+        }
+
         function extractActionPopulaireLink(evOrCamp) {
             if (!evOrCamp) return "";
-            const fields = [
+            const directFields = [
                 evOrCamp.actionPopulaireLink,
+                evOrCamp.actionPopulaire,
                 evOrCamp.inscription,
                 evOrCamp.url,
                 evOrCamp.link,
                 evOrCamp.htmlLink,
+                evOrCamp.hangoutLink,
                 evOrCamp.summary,
                 evOrCamp.name,
                 evOrCamp.originalName,
                 evOrCamp.description,
                 evOrCamp.location
             ];
+            const extraStrings = collectStringsDeep(evOrCamp.conferenceData)
+                .concat(collectStringsDeep(evOrCamp.attachments))
+                .concat(collectStringsDeep(evOrCamp.source))
+                .concat(collectStringsDeep(evOrCamp.extendedProperties));
 
-            for (const f of fields) {
-                if (!f) continue;
-                const str = String(f);
-                const apMatch = str.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr\/[^\s<>"]*/i);
-                if (apMatch) {
-                    return apMatch[0];
+            const candidates = directFields.filter(Boolean).map(String).concat(extraStrings);
+            for (const str of candidates) {
+                const fullMatch = str.match(/(?:https?:\/\/)?(?:www\.)?actionpopulaire\.fr\/[^\s<>"')\]\n]+/i);
+                if (fullMatch) {
+                    let found = fullMatch[0].replace(/[.,;!?]+$/, '');
+                    if (!/^https?:\/\//i.test(found)) {
+                        found = 'https://' + found;
+                    }
+                    return found;
                 }
             }
             return "";
@@ -925,8 +945,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             });
             db.ref('calendarEvents').on('value', (snap) => {
                 if (snap.val()) {
-                    let rawEvents = snap.val();
-                    calendarEvents = rawEvents.map(ev => ({
+                    let rawEvents = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
+                    calendarEvents = rawEvents.filter(Boolean).map(ev => ({
                         ...ev,
                         actionPopulaireLink: extractActionPopulaireLink(ev)
                     }));
@@ -969,7 +989,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
         function switchView(viewName) {
             ['agenda', 'launch', 'campaigns', 'templates', 'militants', 'stats'].forEach(v => {
-                document.getElementById(`view-${v}`).className = (v === viewName) ? 'view-section active' : 'view-section';
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.className = (v === viewName) ? 'view-section active' : 'view-section';
                 const navBtn = document.getElementById(`nav-btn-${v}`);
                 if (navBtn) navBtn.className = (v === viewName) ? 'drawer-nav-item active' : 'drawer-nav-item';
             });
@@ -1154,9 +1175,9 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 const dateTimeStr = displayTimeStr ? `${displayDateStr} à ${displayTimeStr}` : displayDateStr;
                 const locationStr = ev.location || '';
                 const safeLocation = locationStr.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                const apLink = extractActionPopulaireLink(ev);
-                const safeApLink = apLink.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const eventId = "ev_" + (ev.timestamp || idx);
+                const apLink = extractActionPopulaireLink(ev) || extractActionPopulaireLink(campaigns[eventId]);
+                const safeApLink = apLink.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
                 let activeCampBadge = '';
                 if (campaigns[eventId]) {
@@ -1164,10 +1185,14 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     activeCampBadge = `<div style="margin-top:6px;"><button onclick="goToCampaign('${eventId}')" class="tag bg-success" style="border:none; cursor:pointer; font-size:0.75rem; padding:5px 10px; width:auto;">📋 Campagne active (${totalM} contacts) — Cliquer pour voir</button></div>`;
                 }
 
+                const apLinkHtml = apLink
+                    ? `<br>🔗 <a href="${escapeHtmlAttr(apLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--info); word-break:break-all;">${escapeHtmlAttr(apLink)}</a>`
+                    : '';
+
                 html += `
                     <div style="background:#f7fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; margin-bottom:10px;">
                         <div style="font-weight:bold; font-size:1rem; margin-bottom:4px;">${ev.summary}</div>
-                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}${apLink ? `<br>🔗 <span style="word-break:break-all;">${apLink}</span>` : ''}</div>
+                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}${apLinkHtml}</div>
                         ${activeCampBadge}
                         <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0}, '${safeApLink}')" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
                     </div>`;
@@ -1933,7 +1958,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 if (isExpanded) {
                     const currentGroupText = ensureGroupDraftMessage(eventId);
                     const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
-                    const currentApLink = extractActionPopulaireLink(camp);
+                    const matchingEv = calendarEvents.find((_, i) => ("ev_" + (calendarEvents[i].timestamp || i)) === eventId);
+                    const currentApLink = extractActionPopulaireLink(camp) || extractActionPopulaireLink(matchingEv);
                     const currentWaLink = getWhatsappLink(camp);
                     let groupCatOptions = '';
                     for (let cat in templates) {
