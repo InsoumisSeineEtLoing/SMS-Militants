@@ -601,8 +601,45 @@
             return "Première invitation / prise de contact mobilisatrice et accueillante";
         }
 
+        async function discoverAvailableGeminiModels(apiKey) {
+            const cacheKey = 'sms_militants_gemini_models_v1';
+            try {
+                const cached = sessionStorage.getItem(cacheKey);
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+
+            try {
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                if (resp.ok) {
+                    const json = await resp.json();
+                    const names = (json.models || [])
+                        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                        .map(m => (m.name || '').replace(/^models\//, ''))
+                        .filter(Boolean);
+
+                    const preferred = [];
+                    const priorities = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
+                    for (const p of priorities) {
+                        if (names.includes(p) && !preferred.includes(p)) preferred.push(p);
+                    }
+                    for (const n of names) {
+                        if (!preferred.includes(n) && n.toLowerCase().includes('gemini')) preferred.push(n);
+                    }
+                    if (preferred.length > 0) {
+                        try { sessionStorage.setItem(cacheKey, JSON.stringify(preferred)); } catch (e) {}
+                        return preferred;
+                    }
+                }
+            } catch (e) {}
+
+            return ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+        }
+
         async function callGeminiWithFallback(apiKey, prompt) {
-            const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+            const models = await discoverAvailableGeminiModels(apiKey);
             let lastError = null;
 
             for (const model of models) {
@@ -617,7 +654,7 @@
                     });
 
                     if (res.status === 404) {
-                        lastError = new Error(`Modèle ${model} introuvable (HTTP 404)`);
+                        lastError = new Error(`Modèle ${model} indisponible (404)`);
                         continue;
                     }
                     if (!res.ok) {
@@ -636,7 +673,7 @@
                 }
             }
 
-            throw lastError || new Error("Aucun modèle Gemini disponible (HTTP 404)");
+            throw lastError || new Error("Aucun modèle Gemini disponible pour cette clé API");
         }
 
         async function polishSmsWithAI(rawMessage, contextInfo) {
@@ -2031,6 +2068,48 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
 <script>
         let deferredInstallPrompt = null;
 
+        function createFallbackAppIconDataUrl(size = 512) {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#e53935';
+                ctx.fillRect(0, 0, size, size);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.round(size * 0.34)}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('SMS', size / 2, size / 2);
+                return canvas.toDataURL('image/png');
+            } catch (e) {
+                return 'app-icon.png';
+            }
+        }
+
+        function setupReliableManifest() {
+            const icon192 = createFallbackAppIconDataUrl(192);
+            const icon512 = createFallbackAppIconDataUrl(512);
+            const manifestObj = {
+                name: "SMS Militants",
+                short_name: "SMS Militants",
+                start_url: "./",
+                scope: "./",
+                display: "standalone",
+                background_color: "#f4f6f9",
+                theme_color: "#e53935",
+                icons: [
+                    { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
+                    { src: icon512, sizes: "512x512", type: "image/png", purpose: "any" }
+                ]
+            };
+            const existingLink = document.querySelector('link[rel="manifest"]');
+            if (existingLink) {
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                existingLink.href = URL.createObjectURL(blob);
+            }
+        }
+
         function updateInstallButtonsVisibility() {
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
             const installBtns = document.querySelectorAll('.pwa-install-btn');
@@ -2052,29 +2131,33 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
 
         async function installPwaApp() {
             if (deferredInstallPrompt) {
-                deferredInstallPrompt.prompt();
-                const choiceResult = await deferredInstallPrompt.userChoice;
-                deferredInstallPrompt = null;
-                updateInstallButtonsVisibility();
-                if (choiceResult && choiceResult.outcome === 'accepted') {
-                    alert("Application SMS Militants installée sur l'appareil !");
+                try {
+                    deferredInstallPrompt.prompt();
+                    const choiceResult = await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    updateInstallButtonsVisibility();
+                    if (choiceResult && choiceResult.outcome === 'accepted') {
+                        alert("Application SMS Militants installée sur l'appareil !");
+                        return;
+                    }
+                } catch (e) {
+                    deferredInstallPrompt = null;
                 }
-                return;
             }
 
             const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
             if (isIos) {
-                alert("Sur iPhone / iPad (Safari) : appuie sur le bouton Partager (carré avec flèche vers le haut) puis sélectionne « Sur l'écran d'accueil ».");
+                alert("Sur iPhone / iPad (Safari) : appuie sur Partager (carré avec flèche) puis sélectionne « Sur l'écran d'accueil ».");
             } else {
-                alert("Pour installer SMS Militants comme application : ouvre le menu du navigateur (⋮ en haut à droite) puis sélectionne « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
+                alert("Pour ajouter l'application sur ce téléphone : ouvre le menu du navigateur (⋮ en haut à droite) puis appuie sur « Ajouter à l'écran d'accueil » ou « Installer l'application ».");
             }
         }
 
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                updateInstallButtonsVisibility();
+        window.addEventListener('load', () => {
+            setupReliableManifest();
+            updateInstallButtonsVisibility();
+            if ('serviceWorker' in navigator) {
                 const swCode = `
-                    const CACHE_NAME = 'sms-militants-v1';
                     self.addEventListener('install', (event) => {
                         self.skipWaiting();
                     });
@@ -2088,13 +2171,13 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
                         );
                     });
                 `;
-                const blob = new Blob([swCode], { type: 'application/javascript' });
-                const swUrl = URL.createObjectURL(blob);
-                navigator.serviceWorker.register(swUrl).catch((err) => {
-                    console.warn("Service Worker non enregistré :", err);
-                });
-            });
-        }
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
+                } catch (e) {}
+            }
+        });
 </script>
 </body>
 </html>
