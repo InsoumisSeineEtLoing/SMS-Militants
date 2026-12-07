@@ -615,8 +615,18 @@
                 const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
                 if (resp.ok) {
                     const json = await resp.json();
+                    const isTextCapableModel = (m) => {
+                        const rawName = (m.name || '').replace(/^models\//, '').toLowerCase();
+                        if (!rawName.includes('gemini')) return false;
+                        // Exclude TTS, audio-only, image-gen, embedding, live/bidi, computer-use, robotics models
+                        if (/(tts|audio|image|imagen|veo|embedding|live|robotics|computer-use)/i.test(rawName)) return false;
+                        const modalites = m.supportedGenerationMethods || [];
+                        if (!Array.isArray(modalites) || !modalites.includes('generateContent')) return false;
+                        return true;
+                    };
+
                     const names = (json.models || [])
-                        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                        .filter(isTextCapableModel)
                         .map(m => (m.name || '').replace(/^models\//, ''))
                         .filter(Boolean);
 
@@ -626,7 +636,7 @@
                         if (names.includes(p) && !preferred.includes(p)) preferred.push(p);
                     }
                     for (const n of names) {
-                        if (!preferred.includes(n) && n.toLowerCase().includes('gemini')) preferred.push(n);
+                        if (!preferred.includes(n)) preferred.push(n);
                     }
                     if (preferred.length > 0) {
                         try { sessionStorage.setItem(cacheKey, JSON.stringify(preferred)); } catch (e) {}
@@ -657,6 +667,14 @@
                         const errBody = await res.text().catch(() => '');
                         lastError = new Error(`Modèle ${model} indisponible (${res.status}) ${errBody}`);
                         continue;
+                    }
+                    if (res.status === 400) {
+                        const errBody = await res.text().catch(() => '');
+                        if (errBody.includes('response modalities') || errBody.includes('INVALID_ARGUMENT')) {
+                            lastError = new Error(`Modèle ${model} incompatible texte (400)`);
+                            continue;
+                        }
+                        throw new Error(`Erreur HTTP ${res.status} (${model}) ${errBody}`);
                     }
                     if (!res.ok) {
                         const errBody = await res.text().catch(() => '');
@@ -2089,9 +2107,17 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
             }
         }
 
+        function resolveAppIconUrl() {
+            // Use absolute GitHub Pages / current path to app-icon.png so it's always resolved cleanly
+            try {
+                return new URL('app-icon.png', window.location.href).href;
+            } catch (e) {
+                return 'app-icon.png';
+            }
+        }
+
         function setupReliableManifest() {
-            const icon192 = createFallbackAppIconDataUrl(192);
-            const icon512 = createFallbackAppIconDataUrl(512);
+            const iconUrl = resolveAppIconUrl();
             const manifestObj = {
                 name: "SMS Militants",
                 short_name: "SMS Militants",
@@ -2101,8 +2127,8 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
                 background_color: "#f4f6f9",
                 theme_color: "#e53935",
                 icons: [
-                    { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
-                    { src: icon512, sizes: "512x512", type: "image/png", purpose: "any" }
+                    { src: iconUrl, sizes: "192x192", type: "image/png", purpose: "any" },
+                    { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any" }
                 ]
             };
             const existingLink = document.querySelector('link[rel="manifest"]');
@@ -2156,32 +2182,25 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
         }
 
         function ensureFaviconAndTouchIcons() {
-            const fallbackIcon = createFallbackAppIconDataUrl(192);
-            const testImg = new Image();
-            testImg.onload = () => {
-                // app-icon.png is available; keep it while ensuring sizes are valid
-                const fav = document.getElementById('favicon-link');
-                const apple = document.getElementById('apple-icon-link');
-                const prep = document.getElementById('apple-icon-precomposed-link');
-                if (fav && !fav.getAttribute('href')) fav.href = 'app-icon.png';
-                if (apple && !apple.getAttribute('href')) apple.href = 'app-icon.png';
-                if (prep && !prep.getAttribute('href')) prep.href = 'app-icon.png';
-            };
-            testImg.onerror = () => {
-                // Fallback when app-icon.png is missing in repo root
-                const fav = document.getElementById('favicon-link');
-                const apple = document.getElementById('apple-icon-link');
-                const prep = document.getElementById('apple-icon-precomposed-link');
-                const ms = document.getElementById('ms-tile-meta');
-                if (fav) fav.href = fallbackIcon;
-                if (apple) apple.href = fallbackIcon;
-                if (prep) prep.href = fallbackIcon;
-                if (ms) ms.content = fallbackIcon;
-                document.querySelectorAll('img[src="app-icon.png"]').forEach(img => {
-                    img.src = fallbackIcon;
-                });
-            };
-            testImg.src = 'app-icon.png?v=' + Date.now();
+            const iconUrl = resolveAppIconUrl();
+            const cacheBustedUrl = iconUrl + (iconUrl.includes('?') ? '&' : '?') + 'v=20261207';
+            const fav = document.getElementById('favicon-link');
+            const shortcut = document.querySelector('link[rel="shortcut icon"]') || document.createElement('link');
+            shortcut.rel = 'shortcut icon';
+            shortcut.type = 'image/png';
+            shortcut.href = cacheBustedUrl;
+            if (!shortcut.parentNode) document.head.appendChild(shortcut);
+
+            const apple = document.getElementById('apple-icon-link');
+            const prep = document.getElementById('apple-icon-precomposed-link');
+            const ms = document.getElementById('ms-tile-meta');
+            if (fav) fav.href = cacheBustedUrl;
+            if (apple) apple.href = cacheBustedUrl;
+            if (prep) prep.href = cacheBustedUrl;
+            if (ms) ms.content = cacheBustedUrl;
+            document.querySelectorAll('img[src="app-icon.png"]').forEach(img => {
+                img.src = cacheBustedUrl;
+            });
         }
 
         window.addEventListener('load', () => {
