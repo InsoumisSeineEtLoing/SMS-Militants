@@ -201,8 +201,8 @@
         }
 
         .group-composer-box {
-            background: #eef6ff;
-            border: 2px dashed #3182ce;
+            background: #f5f0ff;
+            border: 2px dashed #6b46c1;
             border-radius: 10px;
             padding: 14px;
             margin-bottom: 14px;
@@ -220,7 +220,7 @@
         .group-composer-title {
             font-size: 0.88rem;
             font-weight: 700;
-            color: #1a365d;
+            color: #44337a;
         }
 
         .msg-editor-textarea {
@@ -242,6 +242,48 @@
             outline: none;
             border-color: var(--info);
             box-shadow: 0 0 0 2px rgba(49, 130, 206, 0.15);
+        }
+
+        .history-box {
+            margin-top: 8px;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+        }
+
+        .history-entry {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 5px 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+
+        .history-entry:last-child {
+            border-bottom: none;
+        }
+
+        .history-type-badge {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #2d3748;
+            margin-left: 4px;
+        }
+
+        .history-add-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
         }
 
         .tag {
@@ -271,8 +313,8 @@
             gap: 8px;
         }
 
-        .delete-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-weight: bold; width: auto; padding: 5px; }
-        .edit-btn { background: none; border: none; color: #3182ce; cursor: pointer; font-weight: bold; width: auto; padding: 5px; }
+        .delete-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-weight: bold; width: auto; padding: 4px 6px; }
+        .edit-btn { background: none; border: none; color: #3182ce; cursor: pointer; font-weight: bold; width: auto; padding: 4px 6px; }
 
         .stats-badge {
             display: inline-block;
@@ -448,7 +490,7 @@
         <div id="view-templates" class="view-section">
             <div class="card">
                 <h2>💬 Gestion des Messages Types</h2>
-                <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{prenom}</strong>, <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong></p>
+                <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{prenom}</strong>, <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong>, <strong>{lien}</strong> (lien Action Populaire)</p>
 
                 <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 15px;">
                     <label style="font-size:0.85rem;">Ajouter une catégorie :</label>
@@ -463,7 +505,7 @@
                 <div style="margin-bottom: 15px;">
                     <label>Sélectionner la catégorie :</label>
                     <select id="template-cat" style="background:#fff;"></select>
-                    <input type="text" id="new-template" placeholder="Ex: Salut {prenom}, rdv ce soir pour {action} !" style="margin-bottom:10px;">
+                    <input type="text" id="new-template" placeholder="Ex: Salut {prenom}, rdv pour {action} le {date} : {lien}" style="margin-bottom:10px;">
                     <button onclick="addTemplate()" class="btn-secondary" style="padding: 8px;">Ajouter le message</button>
                 </div>
 
@@ -477,7 +519,7 @@
                 </div>
 
                 <div style="background: #f0fff4; padding: 12px; border-radius: 8px; border: 1px solid #c6f6d5; margin-bottom: 15px;">
-                    <label style="font-size:0.85rem; color:#276749;">📡 Passerelle SMSGate Android (optionnel - envoi groupé personnalisé) :</label>
+                    <label style="font-size:0.85rem; color:#276749;">📡 Passerelle SMSGate (prioritaire pour les SMS groupés) :</label>
                     <input type="text" id="smsgate-webhook-url" placeholder="URL Webhook / Passerelle (ex: https://...)" style="margin-bottom:8px; font-size:0.85rem; background:#fff;">
                     <button onclick="saveSmsGateUrl()" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem; background:var(--success);">Enregistrer la passerelle</button>
                 </div>
@@ -631,6 +673,47 @@
             alert(val ? "URL passerelle SMSGate enregistrée sur cet appareil." : "URL passerelle effacée.");
         }
 
+        function extractActionPopulaireLink(evOrCamp) {
+            if (!evOrCamp) return "";
+            if (evOrCamp.actionPopulaireLink) return String(evOrCamp.actionPopulaireLink).trim();
+            const blob = [
+                evOrCamp.summary || "",
+                evOrCamp.name || "",
+                evOrCamp.originalName || "",
+                evOrCamp.description || "",
+                evOrCamp.location || ""
+            ].join(" ");
+            const apMatch = blob.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr[^\s<>"')\]]*/i);
+            if (apMatch) return apMatch[0];
+            const anyUrlMatch = blob.match(/https?:\/\/[^\s<>"')\]]+/i);
+            return anyUrlMatch ? anyUrlMatch[0] : "";
+        }
+
+        function ensureSalutPrefix(text, isGroupMode, prenom) {
+            let t = String(text || '').trim();
+            if (!t) return isGroupMode ? "Salut !" : `Salut${prenom ? ' ' + prenom : ''} !`;
+            if (/^salut\b/i.test(t)) {
+                t = t.replace(/^salut(?:\s+([a-zà-ÿ-]+))?\s*[,!:-]?\s*/i, (_, p) => {
+                    if (isGroupMode) return "Salut ! ";
+                    const target = p || prenom || "";
+                    return target ? `Salut ${target} ! ` : "Salut ! ";
+                });
+                return t.trim();
+            }
+            if (isGroupMode) {
+                return `Salut ! ${t}`;
+            }
+            return prenom ? `Salut ${prenom} ! ${t}` : `Salut ! ${t}`;
+        }
+
+        function ensureLinkIncluded(text, link) {
+            const cleanLink = String(link || '').trim();
+            let t = String(text || '').trim();
+            if (!cleanLink) return t;
+            if (t.includes(cleanLink)) return t;
+            return `${t} Inscription : ${cleanLink}`.trim();
+        }
+
         function inferMessageIntent(categoryKey, categoryLabel) {
             const hay = `${categoryKey || ''} ${categoryLabel || ''}`.toLowerCase();
             if (hay.includes('participation') || hay.includes('après') || hay.includes('apres') || hay.includes('bilan') || hay.includes('merci_venue')) {
@@ -640,9 +723,9 @@
                 return "Merci court pour confirmation de venue";
             }
             if (hay.includes('relance') || hay.includes('rappel') || hay.includes('veille') || hay.includes('jour')) {
-                return "Rappel court et direct du rendez-vous";
+                return "Rappel court et direct";
             }
-            return "Invitation courte et simple";
+            return "Invitation courte";
         }
 
         async function discoverAvailableGeminiModels(apiKey) {
@@ -768,46 +851,54 @@
 
         async function polishSmsWithAI(rawMessage, contextInfo) {
             const isGroupMode = !!contextInfo.isGroupMessage;
+            const link = (contextInfo.lien || '').trim();
             const rulesText = isGroupMode
-                ? `1. Sois COURT et SIMPLE (1 à 2 phrases max, ~160-240 caractères). N'en rajoute pas, pas de phrases grandiloquentes ni d'enthousiasme excessif.
-2. Intention : ${contextInfo.intent || 'Message collectif'}.
-3. AUCUN prénom ni adresse à une personne en particulier (ex: "Salut à tous,").
-4. Garde l'action (${contextInfo.action || ''}), la date/heure (${contextInfo.date || ''}) et le lieu (${contextInfo.lieu || ''}) si pertinent.
-5. Corrige la syntaxe et les prépositions françaises simplement. Renvoie UNIQUEMENT le SMS final, sans guillemets.`
-                : `1. Sois COURT et SIMPLE (1 à 2 phrases max, ~150-230 caractères). N'en rajoute pas, pas de tournures lourdes ni de bavardage.
-2. Intention : ${contextInfo.intent || 'Message militant'}.
-3. Prénom : ${contextInfo.prenom || ''}. Action : ${contextInfo.action || ''}. Date/heure : ${contextInfo.date || ''}. Lieu : ${contextInfo.lieu || ''}.
-4. Corrige simplement la syntaxe et les prépositions françaises. Renvoie UNIQUEMENT le SMS final, sans guillemets.`;
+                ? `1. TRÈS COURT (1 phrase courte + lien si présent, max ~170 caractères). Pas de bavardage ni d'enthousiasme excessif.
+2. Commence OBLIGATOIREMENT par "Salut !".
+3. AUCUN prénom. Intention : ${contextInfo.intent || 'Message collectif'}.
+4. Action : ${contextInfo.action || ''}. Date/heure : ${contextInfo.date || ''}. Lieu : ${contextInfo.lieu || ''}. ${link ? 'Inclus ce lien exact : ' + link : ''}
+5. Renvoie UNIQUEMENT le SMS final, sans guillemets.`
+                : `1. TRÈS COURT (1 phrase courte + lien si présent, max ~170 caractères). Pas de bavardage ni d'enthousiasme excessif.
+2. Commence OBLIGATOIREMENT par "Salut ${contextInfo.prenom || ''} !".
+3. Intention : ${contextInfo.intent || 'Message militant'}. Action : ${contextInfo.action || ''}. Date/heure : ${contextInfo.date || ''}. Lieu : ${contextInfo.lieu || ''}. ${link ? 'Inclus ce lien exact : ' + link : ''}
+4. Renvoie UNIQUEMENT le SMS final, sans guillemets.`;
 
-            const prompt = `Rédige un SMS court, naturel et sobre en français :
+            const prompt = `Rédige un SMS très court et direct en français :
 ${rulesText}
 
 Texte de base : ${rawMessage || '(aucun)'}`;
 
             const localKey = getGeminiKey();
+            let result = rawMessage;
             try {
-                return cleanAiOutputText(await callGeminiViaWorker(prompt));
+                result = cleanAiOutputText(await callGeminiViaWorker(prompt));
             } catch (e) {
                 if (localKey) {
                     try {
-                        return cleanAiOutputText(await callGeminiWithFallback(localKey, prompt));
+                        result = cleanAiOutputText(await callGeminiWithFallback(localKey, prompt));
                     } catch (fallbackErr) {
                         console.error("Erreur IA (Worker + fallback):", e, fallbackErr);
+                        alert("Impossible de contacter l'IA pour le moment (" + e.message + "). Le message brut est conservé.");
+                        return ensureLinkIncluded(ensureSalutPrefix(rawMessage, isGroupMode, contextInfo.prenom), link);
                     }
+                } else {
+                    console.error("Erreur IA:", e);
+                    alert("Impossible de contacter l'IA pour le moment (" + e.message + "). Le message brut est conservé.");
+                    return ensureLinkIncluded(ensureSalutPrefix(rawMessage, isGroupMode, contextInfo.prenom), link);
                 }
-                console.error("Erreur IA:", e);
-                alert("Impossible de contacter l'IA pour le moment (" + e.message + "). Le message brut est conservé.");
-                return rawMessage;
             }
+
+            result = ensureSalutPrefix(result, isGroupMode, contextInfo.prenom);
+            return ensureLinkIncluded(result, link);
         }
 
         let templates = {
-            first: { label: "1er message", isGroup: false, list: ["Salut {prenom}, dispo pour {action} le {date} ? Rdv {lieu}"] },
-            reminder1: { label: "Relance 1", isGroup: false, list: ["Hello {prenom}, un petit mot pour savoir si tu viens à {action} le {date} ?"] },
-            reminder2: { label: "Relance 2", isGroup: false, list: ["Salut {prenom} ! On compte sur toi pour {action} le {date}, tu confirmes ta présence ?"] },
-            rapel: { label: "Rappel Veille", isGroup: false, list: ["Rappel {prenom} : On se retrouve pour {action} le {date} à {lieu}. À très vite !"] },
-            jour_meme: { label: "Rappel Jour-même", isGroup: false, list: ["Salut {prenom} ! C'est aujourd'hui {action} à {date} à {lieu}. On t'attend !"] },
-            groupe_info: { label: "Message type groupe (sans prénom)", isGroup: true, list: ["Salut à tous ! Mobilisation pour {action} le {date} à {lieu}. Qui est partant ?"] }
+            first: { label: "1er message", isGroup: false, list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] },
+            reminder1: { label: "Relance 1", isGroup: false, list: ["Salut {prenom} ! Tu viens à {action} le {date} ({lieu}) ? {lien}"] },
+            reminder2: { label: "Relance 2", isGroup: false, list: ["Salut {prenom} ! Tu confirmes pour {action} le {date} ({lieu}) ? {lien}"] },
+            rapel: { label: "Rappel Veille", isGroup: false, list: ["Salut {prenom} ! Rappel : {action} le {date} à {lieu}. {lien}"] },
+            jour_meme: { label: "Rappel Jour-même", isGroup: false, list: ["Salut {prenom} ! C'est aujourd'hui {action} à {date} à {lieu}. {lien}"] },
+            groupe_info: { label: "Message type groupe (sans prénom)", isGroup: true, list: ["Salut ! Rdv pour {action} le {date} à {lieu}. {lien}"] }
         };
         let militants = [];
         let campaigns = {};
@@ -946,7 +1037,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             select.innerHTML = '';
 
             if(!templates || Array.isArray(templates)) templates = {
-                first: { label: "1er message", list: ["Salut {prenom}, dispo pour {action} le {date} ? Rdv {lieu}"] }
+                first: { label: "1er message", list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] }
             };
 
             for (let cat in templates) {
@@ -1056,6 +1147,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 const dateTimeStr = displayTimeStr ? `${displayDateStr} à ${displayTimeStr}` : displayDateStr;
                 const locationStr = ev.location || '';
                 const safeLocation = locationStr.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const apLink = extractActionPopulaireLink(ev);
+                const safeApLink = apLink.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const eventId = "ev_" + (ev.timestamp || idx);
 
                 let activeCampBadge = '';
@@ -1067,9 +1160,9 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 html += `
                     <div style="background:#f7fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; margin-bottom:10px;">
                         <div style="font-weight:bold; font-size:1rem; margin-bottom:4px;">${ev.summary}</div>
-                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}</div>
+                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}${apLink ? `<br>🔗 <span style="word-break:break-all;">${apLink}</span>` : ''}</div>
                         ${activeCampBadge}
-                        <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0})" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
+                        <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0}, '${safeApLink}')" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
                     </div>`;
             });
             html += '</div>';
@@ -1082,13 +1175,21 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             renderCampaigns();
         }
 
-        function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp) {
+        function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp, apLink = "") {
             if(militants.length === 0) { alert("Ajoute d'abord des militants !"); return; }
             launchTargetEventId = eventId;
-            launchCachedEventData = { originalName: actionName, name: actionName, date: actionDate, rawDate: rawDateStr, location: actionLocation, timestamp: timestamp };
+            launchCachedEventData = {
+                originalName: actionName,
+                name: actionName,
+                date: actionDate,
+                rawDate: rawDateStr,
+                location: actionLocation,
+                timestamp: timestamp,
+                actionPopulaireLink: apLink || ""
+            };
 
             document.getElementById('launch-page-title').innerText = `🚀 Sélection - ${actionName}`;
-            document.getElementById('launch-event-summary').innerText = `📅 ${actionDate}  •  📍 ${actionLocation || 'Lieu non spécifié'}`;
+            document.getElementById('launch-event-summary').innerText = `📅 ${actionDate}  •  📍 ${actionLocation || 'Lieu non spécifié'}${apLink ? '  •  🔗 ' + apLink : ''}`;
             renderLaunchTagsStep();
             switchView('launch');
         }
@@ -1211,10 +1312,14 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     date: launchCachedEventData.date,
                     rawDate: launchCachedEventData.rawDate,
                     location: launchCachedEventData.location,
+                    actionPopulaireLink: launchCachedEventData.actionPopulaireLink || extractActionPopulaireLink(launchCachedEventData),
                     timestamp: launchCachedEventData.timestamp || new Date().getTime(),
                     queue: selectedMilitants
                 };
             } else {
+                if(!campaigns[launchTargetEventId].actionPopulaireLink && launchCachedEventData?.actionPopulaireLink) {
+                    campaigns[launchTargetEventId].actionPopulaireLink = launchCachedEventData.actionPopulaireLink;
+                }
                 if(!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
                 let currentPhones = campaigns[launchTargetEventId].queue.map(q => cleanPhone(q.phone));
                 selectedMilitants.forEach(sm => {
@@ -1233,10 +1338,12 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const newName = document.getElementById(`camp_name_${eventId}`).value.trim();
             const newDate = document.getElementById(`camp_date_${eventId}`).value.trim();
             const newLocation = document.getElementById(`camp_loc_${eventId}`).value.trim();
+            const newLink = document.getElementById(`camp_link_${eventId}`)?.value.trim() || '';
             if(campaigns[eventId]) {
                 campaigns[eventId].name = newName || campaigns[eventId].name;
                 campaigns[eventId].date = newDate || campaigns[eventId].date;
                 campaigns[eventId].location = newLocation;
+                campaigns[eventId].actionPopulaireLink = newLink;
                 saveData(); alert("Modifications enregistrées pour les messages !"); renderCampaigns();
             }
         }
@@ -1264,6 +1371,69 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 .replace(/"/g, '&quot;');
         }
 
+        function normalizeHistoryList(item) {
+            if (Array.isArray(item.history) && item.history.length > 0) {
+                return item.history.map(h => {
+                    let type = h.type || '';
+                    let rawDate = h.date || '';
+                    if (!type) {
+                        const m = rawDate.match(/\[([^\]]+)\]/);
+                        if (m) type = m[1];
+                    }
+                    const cleanDate = rawDate.replace(/\s*\[[^\]]+\]\s*/g, ' ').trim();
+                    return {
+                        date: cleanDate,
+                        type: type || 'SMS',
+                        message: h.message || ''
+                    };
+                });
+            }
+            if (item.sentAt) {
+                const m = String(item.sentAt).match(/\[([^\]]+)\]/);
+                return [{
+                    date: String(item.sentAt).replace(/\s*\[[^\]]+\]\s*/g, ' ').trim(),
+                    type: m ? m[1] : 'SMS',
+                    message: item.message || ''
+                }];
+            }
+            return [];
+        }
+
+        function deleteHistoryEntry(eventId, militantIdx, histIdx) {
+            const item = campaigns[eventId]?.queue?.[militantIdx];
+            if (!item) return;
+            const list = normalizeHistoryList(item);
+            list.splice(histIdx, 1);
+            item.history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
+            const last = list[list.length - 1];
+            item.sentAt = last ? `${last.date} [${last.type}]` : null;
+            saveData();
+            renderCampaigns();
+        }
+
+        function addHistoryEntryManual(eventId, militantIdx) {
+            const item = campaigns[eventId]?.queue?.[militantIdx];
+            if (!item) return;
+            const typeSel = document.getElementById(`hist_type_${eventId}_${militantIdx}`);
+            const msgInput = document.getElementById(`hist_msg_${eventId}_${militantIdx}`);
+            const typeVal = typeSel ? typeSel.value : 'SMS';
+            const msgVal = msgInput ? msgInput.value.trim() : '';
+            if (!msgVal) {
+                alert("Saisis le message envoyé pour l'ajouter à l'historique.");
+                return;
+            }
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+            const list = normalizeHistoryList(item);
+            list.push({ date: dateStr, type: typeVal, message: msgVal });
+            item.history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
+            item.sentAt = `${dateStr} [${typeVal}]`;
+            item.lastSentTimestamp = now.getTime();
+            if (item.status === 'À contacter') item.status = 'En attente de réponse';
+            saveData();
+            renderCampaigns();
+        }
+
         function updateIndividualMessageEdit(eventId, index, newText) {
             if (!campaigns[eventId] || !campaigns[eventId].queue[index]) return;
             campaigns[eventId].queue[index].message = newText;
@@ -1278,22 +1448,40 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const cityStr = item.city ? ` (${item.city})` : '';
             const emailStr = item.email ? ` • ${item.email}` : '';
 
-            let historyList = item.history || [];
-            if(item.sentAt && historyList.length === 0) {
-                historyList.push({ date: item.sentAt, message: item.message || "" });
-            }
-            let historyHtml = '';
-            if(historyList.length > 0) {
-                historyHtml = `<div style="margin-top:6px; background:#edf2f7; padding:6px; border-radius:4px; font-size:0.75rem;">
-                    <strong>📜 Historique des envois (${historyList.length}) :</strong>
-                    <ul style="margin:2px 0 0 15px; padding:0;">`;
-                historyList.forEach(h => {
-                    historyHtml += `<li><em>${h.date}</em> : "${h.message}"</li>`;
+            const historyList = normalizeHistoryList(item);
+            let historyEntriesHtml = '';
+            if (historyList.length > 0) {
+                historyList.forEach((h, hIdx) => {
+                    historyEntriesHtml += `
+                        <div class="history-entry">
+                            <div>
+                                <em>${escapeHtmlAttr(h.date)}</em>
+                                <span class="history-type-badge">${escapeHtmlAttr(h.type)}</span> :
+                                "${escapeHtmlAttr(h.message)}"
+                            </div>
+                            <button type="button" class="delete-btn" onclick="deleteHistoryEntry('${eventId}', ${realIndex}, ${hIdx})" title="Supprimer cette entrée">❌</button>
+                        </div>`;
                 });
-                historyHtml += `</ul></div>`;
             } else {
-                historyHtml = `<div style="margin-top:6px; font-size:0.75rem; color:var(--gray);">🕒 Aucun message envoyé pour le moment.</div>`;
+                historyEntriesHtml = `<div style="font-size:0.75rem; color:var(--gray);">🕒 Aucun message envoyé pour le moment.</div>`;
             }
+
+            const historyHtml = `
+                <div class="history-box">
+                    <div style="font-weight:700; margin-bottom:4px;">📜 Historique des envois (${historyList.length}) :</div>
+                    ${historyEntriesHtml}
+                    <div class="history-add-form">
+                        <select id="hist_type_${eventId}_${realIndex}" style="width:auto; margin-bottom:0; font-size:0.75rem; padding:5px 8px; background:#fff;">
+                            <option value="SMSGate">SMSGate</option>
+                            <option value="SMS groupé">SMS groupé</option>
+                            <option value="SMS">SMS</option>
+                            <option value="Camarade">Camarade</option>
+                            <option value="Mail">Mail</option>
+                        </select>
+                        <input type="text" id="hist_msg_${eventId}_${realIndex}" placeholder="Ajouter un message envoyé..." style="flex:1; min-width:140px; margin-bottom:0; font-size:0.75rem; padding:5px 8px; background:#fff;">
+                        <button type="button" onclick="addHistoryEntryManual('${eventId}', ${realIndex})" class="btn-secondary" style="width:auto; padding:5px 10px; font-size:0.75rem; background:var(--success);">+ Ajouter</button>
+                    </div>
+                </div>`;
 
             let templateOptions = '';
             for (let cat in templates) {
@@ -1376,7 +1564,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             txt = txt.replace(/\{prenom\}\s*[,!:-]?\s*/gi, '');
             txt = txt.replace(/^[\s,!:-]+/, '').replace(/\s{2,}/g, ' ').trim();
             if (!txt) return '';
-            return txt.charAt(0).toUpperCase() + txt.slice(1);
+            return ensureSalutPrefix(txt, true, '');
         }
 
         function getDefaultGroupCategoryKey() {
@@ -1389,17 +1577,21 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const camp = campaigns[eventId] || {};
             const catObj = templates[catKey] || {};
             const list = Array.isArray(catObj.list) ? catObj.list : [];
+            const apLink = extractActionPopulaireLink(camp);
 
             if (list.length > 0) {
                 const tpl = list[Math.floor(Math.random() * list.length)];
-                const msg = tpl
+                let msg = tpl
                     .replace(/{prenom}/gi, '')
                     .replace(/{action}/g, camp.name || '')
                     .replace(/{date}/g, camp.date || '')
-                    .replace(/{lieu}/g, camp.location || 'sur place');
-                return sanitizeGroupMessage(msg);
+                    .replace(/{lieu}/g, camp.location || 'sur place')
+                    .replace(/\{lien\}/gi, apLink);
+                msg = sanitizeGroupMessage(msg);
+                return ensureLinkIncluded(msg, apLink);
             }
-            return sanitizeGroupMessage(`Mobilisation pour ${camp.name || ''} le ${camp.date || ''}${camp.location ? ' à ' + camp.location : ''}.`);
+            const fallback = sanitizeGroupMessage(`Rdv pour ${camp.name || ''} le ${camp.date || ''}${camp.location ? ' à ' + camp.location : ''}.`);
+            return ensureLinkIncluded(fallback, apLink);
         }
 
         function ensureGroupDraftMessage(eventId) {
@@ -1431,6 +1623,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const catObj = templates[catKey] || {};
             const catLabel = catObj.label || catKey || 'Message groupe';
             const camp = campaigns[eventId] || {};
+            const apLink = extractActionPopulaireLink(camp);
 
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             let currentText = ta ? ta.value : (groupDraftMessages[eventId] || '');
@@ -1446,9 +1639,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     intent: inferMessageIntent(catKey, catLabel),
                     action: camp.name || "",
                     date: camp.date || "",
-                    lieu: camp.location || ""
+                    lieu: camp.location || "",
+                    lien: apLink
                 }).then((aiText) => {
-                    const cleaned = sanitizeGroupMessage(aiText);
+                    const cleaned = ensureLinkIncluded(sanitizeGroupMessage(aiText), apLink);
                     groupDraftMessages[eventId] = cleaned;
                     const box = document.getElementById(`group_msg_editor_${eventId}`);
                     if (box) box.value = cleaned;
@@ -1461,12 +1655,26 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         }
 
         function sendGroupSmsNative(eventId) {
-            const { filtered } = getFilteredSortedQueue(eventId);
+            const { queueList, filtered } = getFilteredSortedQueue(eventId);
             const phones = filtered.map(i => cleanPhone(i.phone)).filter(Boolean);
             if (!phones.length) { alert("Aucun numéro dans la liste filtrée."); return; }
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             const groupMsg = (ta ? ta.value : ensureGroupDraftMessage(eventId)).trim();
             groupDraftMessages[eventId] = groupMsg;
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+            filtered.forEach(item => {
+                const idx = queueList.indexOf(item);
+                if (idx === -1) return;
+                const list = normalizeHistoryList(queueList[idx]);
+                list.push({ date: dateStr, type: 'SMS groupé', message: groupMsg });
+                queueList[idx].history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
+                queueList[idx].sentAt = `${dateStr} [SMS groupé]`;
+                queueList[idx].lastSentTimestamp = now.getTime();
+                if (queueList[idx].status === 'À contacter') queueList[idx].status = 'En attente de réponse';
+            });
+            saveData();
             window.open(`sms:${phones.join(',')}?body=${encodeURIComponent(groupMsg)}`, '_blank');
         }
 
@@ -1484,27 +1692,36 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
             if (!filtered.length) { alert("Aucun militant dans la liste filtrée."); return; }
 
-            const camp = campaigns[eventId];
+            const camp = campaigns[eventId] || {};
+            const apLink = extractActionPopulaireLink(camp);
             const gateUrl = getSmsGateUrl();
             const now = new Date();
             const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
 
+            const groupTa = document.getElementById(`group_msg_editor_${eventId}`);
+            const groupBaseMsg = (groupTa ? groupTa.value : ensureGroupDraftMessage(eventId)).trim();
+
             let processedCount = 0;
             for (const item of filtered) {
                 const realIndex = queueList.indexOf(item);
-                let msg = item.message;
+                let msg = (item.message || '').trim();
                 if (!msg) {
                     const defaultCat = Object.keys(templates).find(k => !templates[k]?.isGroup) || Object.keys(templates)[0];
-                    const list = templates[defaultCat]?.list || ["Salut {prenom}, rdv pour {action} le {date} à {lieu}."];
-                    const tpl = list[Math.floor(Math.random() * list.length)];
-                    const hasPrenom = /\{prenom\}/i.test(tpl);
-                    msg = tpl
-                        .replace(/{prenom}/gi, item.name || '')
-                        .replace(/{action}/g, camp.name || '')
-                        .replace(/{date}/g, camp.date || '')
-                        .replace(/{lieu}/g, camp.location || "sur place");
-                    if (!hasPrenom && item.name) {
-                        msg = `${item.name}, ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`;
+                    const list = templates[defaultCat]?.list || [];
+                    if (list.length > 0) {
+                        const tpl = list[Math.floor(Math.random() * list.length)];
+                        msg = tpl
+                            .replace(/{prenom}/gi, item.name || '')
+                            .replace(/{action}/g, camp.name || '')
+                            .replace(/{date}/g, camp.date || '')
+                            .replace(/{lieu}/g, camp.location || "sur place")
+                            .replace(/\{lien\}/gi, apLink);
+                        msg = ensureSalutPrefix(msg, false, item.name || '');
+                        msg = ensureLinkIncluded(msg, apLink);
+                    } else if (groupBaseMsg) {
+                        msg = item.name ? groupBaseMsg.replace(/^Salut\s*!/i, `Salut ${item.name} !`) : groupBaseMsg;
+                    } else {
+                        msg = ensureLinkIncluded(`Salut ${item.name || ''} ! Rdv pour ${camp.name || ''} le ${camp.date || ''}.`, apLink);
                     }
                     queueList[realIndex].message = msg;
                 }
@@ -1525,10 +1742,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     }
                 }
 
-                queueList[realIndex].sentAt = dateStr;
+                const histList = normalizeHistoryList(queueList[realIndex]);
+                histList.push({ date: dateStr, type: 'SMSGate', message: msg });
+                queueList[realIndex].history = histList.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
+                queueList[realIndex].sentAt = `${dateStr} [SMSGate]`;
                 queueList[realIndex].lastSentTimestamp = now.getTime();
-                if (!queueList[realIndex].history) queueList[realIndex].history = [];
-                queueList[realIndex].history.push({ date: `${dateStr} [SMSGate]`, message: msg });
                 if (queueList[realIndex].status === 'À contacter') {
                     queueList[realIndex].status = 'En attente de réponse';
                 }
@@ -1538,8 +1756,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             saveData();
             renderCampaigns();
             alert(gateUrl
-                ? `${processedCount} SMS personnalisés envoyés vers la passerelle SMSGate.`
-                : `${processedCount} messages personnalisés préparés et enregistrés dans l'historique (configure l'URL SMSGate dans 'Messages Types' pour l'envoi automatique).`);
+                ? `${processedCount} SMS envoyés via SMSGate.`
+                : `${processedCount} SMS [SMSGate] enregistrés dans l'historique (configure l'URL SMSGate dans 'Messages Types' pour l'envoi automatique).`);
         }
 
         function updateCampaignSearch(eventId, val) {
@@ -1620,6 +1838,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 if(isExpanded) {
                     const currentGroupText = ensureGroupDraftMessage(eventId);
                     const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
+                    const currentApLink = extractActionPopulaireLink(camp);
                     let groupCatOptions = '';
                     for (let cat in templates) {
                         let cLabel = templates[cat]?.label || cat;
@@ -1630,8 +1849,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     groupComposerHtml = `
                         <div class="group-composer-box">
                             <div class="group-composer-header">
-                                <span class="group-composer-title">📣 Bloc SMS Groupé (sans prénom — ${filtered.length} ciblés)</span>
-                                <span class="tag bg-info" style="font-size:0.7rem;">Diffusion collective</span>
+                                <span class="group-composer-title">📡 SMS Groupé via SMSGate (${filtered.length} ciblés)</span>
+                                <span class="tag bg-purple" style="font-size:0.7rem;">Mode groupe</span>
                             </div>
                             <textarea id="group_msg_editor_${eventId}" class="msg-editor-textarea" placeholder="Message groupé (sans prénom)..." oninput="updateGroupDraftText('${eventId}', this.value)">${escapeHtmlAttr(currentGroupText)}</textarea>
                             <div style="display:flex; gap:5px; margin-bottom:8px;">
@@ -1639,10 +1858,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                                 <button onclick="generateGroupMessage('${eventId}', false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
                                 <button onclick="generateGroupMessage('${eventId}', true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#6b46c1;">✨ IA</button>
                             </div>
-                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.78rem; background:#2b6cb0;">📲 Envoyer SMS groupé</button>
-                                <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--purple);">📡 SMSGate (personnalisé)</button>
-                                <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                                <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:8px 14px; font-size:0.82rem; background:var(--purple);">📡 Envoyer via SMSGate</button>
+                                <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:#718096;">📲 SMS natif (secours)</button>
+                                <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail (CCI)</button>
                             </div>
                         </div>`;
 
@@ -1650,6 +1869,18 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         let realIndex = queueList.indexOf(item);
                         queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
                     });
+
+                    var detailsBlockHtml = `
+                        <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
+                            <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
+                            <input type="text" id="camp_name_${eventId}" value="${escapeHtmlAttr(camp.name)}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
+                            <div style="display:flex; gap:10px; margin-bottom:6px;">
+                                <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${escapeHtmlAttr(camp.date)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                                <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${escapeHtmlAttr(camp.location || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                            </div>
+                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Action Populaire :</label><input type="text" id="camp_link_${eventId}" value="${escapeHtmlAttr(currentApLink)}" placeholder="https://actionpopulaire.fr/..." style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                            <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
+                        </div>`;
                 }
 
                 container.innerHTML += `
@@ -1674,16 +1905,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
 
                         ${isExpanded ? `
                             <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
-                                <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
-                                    <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
-                                    <input type="text" id="camp_name_${eventId}" value="${camp.name}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
-                                    <div style="display:flex; gap:10px; margin-bottom:6px;">
-                                        <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${camp.date}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
-                                        <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${camp.location || ''}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
-                                    </div>
-                                    <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
-                                </div>
-
+                                ${detailsBlockHtml}
                                 ${groupComposerHtml}
 
                                 <div style="margin-bottom: 12px;">
@@ -1728,8 +1950,9 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const isGroupCat = !!catObj.isGroup;
             const list = catObj.list || [];
 
-            const camp = campaigns[eventId];
+            const camp = campaigns[eventId] || {};
             const item = camp.queue[index];
+            const apLink = extractActionPopulaireLink(camp);
 
             const editorEl = document.getElementById(`msg_editor_${eventId}_${index}`);
             let baseMsg = editorEl ? editorEl.value : (item.message || "");
@@ -1740,12 +1963,17 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         .replace(/{prenom}/gi, isGroupCat ? '' : (item.name || ""))
                         .replace(/{action}/g, camp.name || "")
                         .replace(/{date}/g, camp.date || "")
-                        .replace(/{lieu}/g, camp.location || "sur place");
+                        .replace(/{lieu}/g, camp.location || "sur place")
+                        .replace(/\{lien\}/gi, apLink);
                     if (isGroupCat) baseMsg = sanitizeGroupMessage(baseMsg);
+                    baseMsg = ensureLinkIncluded(baseMsg, apLink);
                 } else {
-                    baseMsg = isGroupCat
-                        ? `Mobilisation pour ${camp.name || ""} (${camp.date || ""}).`
-                        : `Salut ${item.name || ""}, à propos de ${camp.name || ""} (${camp.date || ""}).`;
+                    baseMsg = ensureLinkIncluded(
+                        isGroupCat
+                            ? `Salut ! Rdv pour ${camp.name || ""} (${camp.date || ""}).`
+                            : `Salut ${item.name || ""} ! Rdv pour ${camp.name || ""} (${camp.date || ""}).`,
+                        apLink
+                    );
                 }
             }
 
@@ -1759,9 +1987,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     intent: inferMessageIntent(catKey, catLabel),
                     action: camp.name || "",
                     date: camp.date || "",
-                    lieu: camp.location || ""
+                    lieu: camp.location || "",
+                    lien: apLink
                 });
                 if (isGroupCat) finalMsg = sanitizeGroupMessage(finalMsg);
+                finalMsg = ensureLinkIncluded(finalMsg, apLink);
             }
 
             campaigns[eventId].queue[index].message = finalMsg;
@@ -1778,10 +2008,11 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             const item = campaigns[eventId].queue[index];
 
-            item.sentAt = dateStr;
+            item.sentAt = `${dateStr} [${channel}]`;
             item.lastSentTimestamp = now.getTime();
-            if(!item.history) item.history = [];
-            item.history.push({ date: `${dateStr} [${channel}]`, message: item.message || "" });
+            const histList = normalizeHistoryList(item);
+            histList.push({ date: dateStr, type: channel, message: item.message || "" });
+            item.history = histList.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
 
             if(item.status === 'À contacter') item.status = 'En attente de réponse';
             saveData();
@@ -1852,7 +2083,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                             if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
 
                             let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
-                            let historyCount = (item.history || []).length || (item.sentAt ? 1 : 0);
+                            let historyCount = normalizeHistoryList(item).length;
                             rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} envoi(s) (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
                         });
                     }
@@ -1910,7 +2141,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                             if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
 
                             let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
-                            let historyCount = (item.history || []).length || (item.sentAt ? 1 : 0);
+                            let historyCount = normalizeHistoryList(item).length;
                             rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} envoi(s) (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
                         });
                     }
@@ -1971,7 +2202,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                                     if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
 
                                     mParticipations++;
-                                    let smsCount = (item.history || []).length || (item.sentAt ? 1 : 0);
+                                    const hList = normalizeHistoryList(item);
+                                    let smsCount = hList.length;
                                     totalSmsSentForMilitant += smsCount;
 
                                     if (st === 'Participe') mYes++;
@@ -1983,11 +2215,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                                     let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
 
                                     let historyDetails = "";
-                                    let hList = item.history || [];
                                     if(hList.length > 0) {
                                         historyDetails = `<ul style="margin:4px 0 0 15px; padding:0; font-size:0.75rem; color:var(--gray);">`;
                                         hList.forEach(h => {
-                                            historyDetails += `<li><em>${h.date}</em> : "${h.message}"</li>`;
+                                            historyDetails += `<li><em>${h.date}</em> [${h.type}] : "${h.message}"</li>`;
                                         });
                                         historyDetails += `</ul>`;
                                     } else if(item.sentAt) {
@@ -2041,7 +2272,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         let st = item.status;
                         if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
                         let fullName = item.lastname ? `${item.name} ${item.lastname}` : item.name;
-                        let smsCount = (item.history || []).length || (item.sentAt ? 1 : 0);
+                        let smsCount = normalizeHistoryList(item).length;
                         let row = [
                             `"${fullName.replace(/"/g, '""')}"`,
                             `"${(item.company || '').replace(/"/g, '""')}"`,
