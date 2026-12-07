@@ -422,6 +422,7 @@
         </div>
         <button id="nav-btn-agenda" class="drawer-nav-item active" onclick="switchView('agenda')">📅 Agenda</button>
         <button id="nav-btn-campaigns" class="drawer-nav-item" onclick="switchView('campaigns')">📋 Campagnes</button>
+        <button id="nav-btn-launch" class="drawer-nav-item" onclick="switchView('launch')">🚀 Lancer Campagne</button>
         <button id="nav-btn-templates" class="drawer-nav-item" onclick="switchView('templates')">💬 Messages Types</button>
         <button id="nav-btn-militants" class="drawer-nav-item" onclick="switchView('militants')">👥 Contacts</button>
         <button id="nav-btn-stats" class="drawer-nav-item" onclick="switchView('stats')">📊 Statistiques</button>
@@ -700,74 +701,29 @@
             alert(val ? "URL passerelle SMSGate enregistrée sur cet appareil." : "URL passerelle effacée.");
         }
 
-        function collectStringsFromValue(val, out) {
-            if (!val) return;
-            if (typeof val === 'string' || typeof val === 'number') {
-                const s = String(val).trim();
-                if (s) out.push(s);
-                return;
-            }
-            if (Array.isArray(val)) {
-                val.forEach(v => collectStringsFromValue(v, out));
-                return;
-            }
-            if (typeof val === 'object') {
-                Object.values(val).forEach(v => collectStringsFromValue(v, out));
-            }
-        }
-
-        function normalizeExtractedUrl(rawUrl) {
-            return String(rawUrl || '')
-                .replace(/&amp;/gi, '&')
-                .replace(/[\r\n]+/g, '')
-                .replace(/\s+/g, '')
-                .replace(/[.,;!?)\]]+$/g, '')
-                .trim();
-        }
-
         function extractActionPopulaireLink(evOrCamp) {
             if (!evOrCamp) return "";
-
-            const priorityFields = [
+            const fields = [
                 evOrCamp.actionPopulaireLink,
-                evOrCamp.actionPopulaireUrl,
-                evOrCamp.actionPopLink,
-                evOrCamp.actionPopUrl,
-                evOrCamp.apLink,
-                evOrCamp.apUrl,
                 evOrCamp.inscription,
                 evOrCamp.url,
                 evOrCamp.link,
                 evOrCamp.htmlLink,
-                evOrCamp.description,
                 evOrCamp.summary,
                 evOrCamp.name,
                 evOrCamp.originalName,
+                evOrCamp.description,
                 evOrCamp.location
             ];
 
-            const candidates = [];
-            priorityFields.forEach(f => collectStringsFromValue(f, candidates));
-            collectStringsFromValue(evOrCamp, candidates);
-
-            for (const str of candidates) {
-                const directMatch = str.match(/https?:\/\/(?:[a-z0-9-]+\.)*actionpopulaire\.fr\/[^\s<>"]*/i);
-                if (directMatch) {
-                    return normalizeExtractedUrl(directMatch[0]);
-                }
-
-                const brokenMatch = str.match(/https?:\/\/(?:[a-z0-9-]+\.)*actionpopulaire\.fr\/[a-zA-Z0-9\-_/?=&#%+.]+(?:\s+[a-zA-Z0-9\-_/?=&#%+.]+)?/i);
-                if (brokenMatch) {
-                    return normalizeExtractedUrl(brokenMatch[0]);
-                }
-
-                const schemelessMatch = str.match(/(?:^|[\s:("'])(?:www\.)?actionpopulaire\.fr\/[^\s<>"]*/i);
-                if (schemelessMatch) {
-                    const cleaned = normalizeExtractedUrl(schemelessMatch[0].replace(/^[\s:("']+/, ''));
-                    return cleaned.startsWith('http') ? cleaned : 'https://' + cleaned.replace(/^\/+/, '');
+            for (const f of fields) {
+                if (!f) continue;
+                const str = String(f);
+                const apMatch = str.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr\/[^\s<>"]*/i);
+                if (apMatch) {
+                    return apMatch[0];
                 }
             }
-
             return "";
         }
 
@@ -969,9 +925,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             });
             db.ref('calendarEvents').on('value', (snap) => {
                 if (snap.val()) {
-                    let rawVal = snap.val();
-                    let rawEvents = Array.isArray(rawVal) ? rawVal : Object.values(rawVal);
-                    calendarEvents = rawEvents.filter(Boolean).map(ev => ({
+                    let rawEvents = snap.val();
+                    calendarEvents = rawEvents.map(ev => ({
                         ...ev,
                         actionPopulaireLink: extractActionPopulaireLink(ev)
                     }));
@@ -1212,7 +1167,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 html += `
                     <div style="background:#f7fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; margin-bottom:10px;">
                         <div style="font-weight:bold; font-size:1rem; margin-bottom:4px;">${ev.summary}</div>
-                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}${apLink ? `<br>🔗 <a href="${escapeHtmlAttr(apLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--info); word-break:break-all;">${escapeHtmlAttr(apLink)}</a>` : ''}</div>
+                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}${apLink ? `<br>🔗 <span style="word-break:break-all;">${apLink}</span>` : ''}</div>
                         ${activeCampBadge}
                         <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0}, '${safeApLink}')" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
                     </div>`;
@@ -2301,4 +2256,624 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     if (globalStatStatusFilter !== 'all' && !rows) continue;
 
                     let cTotal = cYes + cMaybe + cNo + cWaiting + cContact;
-                    html += `<div style="background:#fff; border:1px solid
+                    html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
+                        <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">📍 Action : ${camp.originalName || camp.name} <span style="font-weight:normal; font-size:0.8rem; color:var(--gray);">(${camp.date})</span></h3>
+                        <div style="margin-bottom:8px; font-size:0.85rem; color:var(--gray);"><strong>Total : ${cTotal}</strong> (Oui: ${cYes}, Peut-être: ${cMaybe}, Non: ${cNo}, En attente: ${cWaiting}, À contacter: ${cContact})</div>
+                        <table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Contact</th><th style="padding:4px;">Tél / Mail</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:8px; text-align:center; color:var(--gray); font-style:italic;">Aucun contact pour ce filtre de statut.</td></tr>'}</tbody></table>
+                    </div>`;
+                }
+
+                globalContainer.innerHTML = `
+                    <div style="margin-bottom:8px; font-weight:bold; color:var(--primary-dark);">📊 Bilan Global : ${totalOverall} enregistrés (${totalYes} Oui, ${totalNo} Non, ${totalMaybe} Peut-être, ${totalWaiting} En attente, ${totalContact} À contacter).</div>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${totalYes}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${totalMaybe}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${totalNo}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${totalWaiting}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
+                `;
+                detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucune donnée.</p>';
+            } else if (currentStatTab === 'militant') {
+                filterLabel.innerText = "Filtrer par contact :";
+
+                let sortedMilitantsForSelect = [...militants].sort((a, b) => {
+                    let nameA = (a.name || "").toLowerCase();
+                    let nameB = (b.name || "").toLowerCase();
+                    if (nameA !== nameB) return nameA.localeCompare(nameB);
+                    return (a.lastname || "").toLowerCase().localeCompare((b.lastname || "").toLowerCase());
+                });
+
+                let selectHtml = `<select id="stat-filter-val" onchange="renderDetailedStats()" style="background:#fff; margin-bottom:0; font-size:0.85rem;"><option value="all">Tous les contacts (tri par prénom)</option>`;
+                sortedMilitantsForSelect.forEach((m) => {
+                    let mName = m.lastname ? `${m.name} ${m.lastname}` : m.name;
+                    const key = getContactKey(m);
+                    const labelCoord = m.phone || m.email || '';
+                    selectHtml += `<option value="${escapeHtmlAttr(key)}" ${currentSelected === key ? 'selected' : ''}>${escapeHtmlAttr(mName)} (${escapeHtmlAttr(labelCoord)})</option>`;
+                });
+                selectHtml += `</select>`;
+                inputWrapper.innerHTML = selectHtml;
+
+                let html = '';
+                sortedMilitantsForSelect.forEach(m => {
+                    const mKey = getContactKey(m);
+                    if (currentSelected !== 'all' && currentSelected !== mKey) return;
+                    let historyRows = '';
+                    let mYes = 0, mMaybe = 0, mNo = 0, mWaiting = 0, mContact = 0, mParticipations = 0;
+                    let totalSmsSentForMilitant = 0;
+
+                    Object.values(campaigns).forEach(camp => {
+                        if (!isCampInPeriod(camp)) return;
+                        if (camp.queue) {
+                            camp.queue.forEach(item => {
+                                if (getContactKey(item) === mKey) {
+                                    let st = item.status;
+                                    if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
+
+                                    mParticipations++;
+                                    const hList = normalizeHistoryList(item);
+                                    let smsCount = hList.length;
+                                    totalSmsSentForMilitant += smsCount;
+
+                                    if (st === 'Participe') mYes++;
+                                    else if (st === 'Peut-être') mMaybe++;
+                                    else if (st === 'Refus') mNo++;
+                                    else if (st === 'En attente de réponse') mWaiting++;
+                                    else if (st === 'À contacter') mContact++;
+
+                                    let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
+
+                                    let historyDetails = "";
+                                    if (hList.length > 0) {
+                                        historyDetails = `<ul style="margin:4px 0 0 15px; padding:0; font-size:0.75rem; color:var(--gray);">`;
+                                        hList.forEach(h => {
+                                            historyDetails += `<li><em>${h.date}</em> [${h.type}] : "${h.message}"</li>`;
+                                        });
+                                        historyDetails += `</ul>`;
+                                    } else if (item.sentAt) {
+                                        historyDetails = `<br><span style="font-size:0.75rem; color:var(--gray);">Envoyé le : ${item.sentAt}</span>`;
+                                    }
+
+                                    historyRows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;">
+                                        <td style="padding:6px;"><strong>${camp.originalName || camp.name}</strong><br><span style="color:var(--gray); font-size:0.75rem;">${camp.date}</span></td>
+                                        <td style="padding:6px;"><span class="tag ${badgeClass}">${st}</span></td>
+                                        <td style="padding:6px;"><strong>${smsCount} envoi(s)</strong>${historyDetails}</td>
+                                    </tr>`;
+                                }
+                            });
+                        }
+                    });
+
+                    if (globalStatStatusFilter !== 'all' && !historyRows) return;
+
+                    let mDisplayName = m.lastname ? `${m.name} ${m.lastname}` : m.name;
+                    let compBadge = m.company ? ` <span class="tag bg-info">${escapeHtmlAttr(m.company)}</span>` : '';
+                    let cityStr = m.city ? ` (${escapeHtmlAttr(m.city)})` : '';
+                    const coordStr = [m.phone || '', m.email || ''].filter(Boolean).join(' • ');
+
+                    html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
+                        <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">👤 ${escapeHtmlAttr(mDisplayName)}${compBadge}${cityStr} <span style="font-weight:normal; font-size:0.8rem; color:var(--gray);">(${escapeHtmlAttr(coordStr)})</span></h3>
+                        <div style="margin-bottom:8px;">
+                            <span class="stats-badge">📌 Actions : ${mParticipations}</span>
+                            <span class="stats-badge" style="background:#ebf8ff; color:#2b6cb0;">📤 Total envois : ${totalSmsSentForMilitant}</span>
+                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${mYes}</span>
+                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${mMaybe}</span>
+                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${mNo}</span>
+                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${mWaiting}</span>
+                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${mContact}</span>
+                        </div>
+                        ${historyRows ? `<table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Action / Date</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique & Détails</th></tr></thead><tbody>${historyRows}</tbody></table>` : '<p style="font-size:0.8rem; color:var(--gray); font-style:italic;">Aucune campagne enregistrée pour ce filtre.</p>'}
+                    </div>`;
+                });
+
+                globalContainer.innerHTML = `<div style="margin-bottom:5px;"><strong>Carnet :</strong></div><span class="stats-badge" style="background:#edf2f7; color:#2d3748;">👥 Total Contacts : ${militants.length} (triés par prénom)</span>`;
+                detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucun contact sélectionné.</p>';
+            }
+        }
+
+        function exportCurrentStatsCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "NomContact,Libelle,Ville,Telephone,Email,Action,DateAction,StatutContact,NombreEnvois,DernierContact\n";
+
+            Object.values(campaigns).forEach(camp => {
+                if (camp.queue) {
+                    camp.queue.forEach(item => {
+                        let st = item.status;
+                        if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
+                        let fullName = item.lastname ? `${item.name} ${item.lastname}` : item.name;
+                        let smsCount = normalizeHistoryList(item).length;
+                        let row = [
+                            `"${fullName.replace(/"/g, '""')}"`,
+                            `"${(item.company || '').replace(/"/g, '""')}"`,
+                            `"${(item.city || '').replace(/"/g, '""')}"`,
+                            `"${item.phone || ''}"`,
+                            `"${item.email || ''}"`,
+                            `"${(camp.originalName || camp.name).replace(/"/g, '""')}"`,
+                            `"${camp.date}"`,
+                            `"${st}"`,
+                            `${smsCount}`,
+                            `"${item.sentAt || 'Jamais'}"`
+                        ];
+                        csvContent += row.join(",") + "\n";
+                    });
+                }
+            });
+
+            let encodedUri = encodeURI(csvContent);
+            let link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `statistiques_${currentStatTab}_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function cleanPhone(phone) {
+            if (!phone) return "";
+            let cleaned = phone.replace(/[^0-9+]/g, '');
+            if (cleaned.startsWith('+33')) {
+                cleaned = '0' + cleaned.slice(3);
+            } else if (cleaned.startsWith('33') && cleaned.length === 11) {
+                cleaned = '0' + cleaned.slice(2);
+            }
+            return cleaned;
+        }
+
+        function upsertContactRecord(incoming) {
+            const name = (incoming.name || '').trim();
+            const lastname = (incoming.lastname || '').trim();
+            const company = (incoming.company || '').trim();
+            const city = (incoming.city || '').trim();
+            const email = (incoming.email || '').trim();
+            const phone = cleanPhone(incoming.phone || '');
+
+            const hasValidPhone = phone && phone.length >= 9;
+            const hasValidEmail = email && email.includes('@');
+            if (!name && !hasValidPhone && !hasValidEmail) return 'invalid';
+            if (!hasValidPhone && !hasValidEmail) return 'no_channel';
+
+            const normPhone = hasValidPhone ? phone : '';
+            const normEmail = hasValidEmail ? email.toLowerCase() : '';
+
+            let existingIdx = militants.findIndex(m => {
+                const mPhone = cleanPhone(m.phone || '');
+                const mEmail = (m.email || '').trim().toLowerCase();
+                if (normPhone && mPhone && normPhone === mPhone) return true;
+                if (normEmail && mEmail && normEmail === mEmail) return true;
+                return false;
+            });
+
+            if (existingIdx !== -1) {
+                const cur = militants[existingIdx];
+                let changed = false;
+                if (normPhone && !cleanPhone(cur.phone || '')) { cur.phone = normPhone; changed = true; }
+                if (email && !(cur.email || '').trim()) { cur.email = email; changed = true; }
+                if (company && company !== (cur.company || '').trim()) { cur.company = company; changed = true; }
+                if (city && city !== (cur.city || '').trim()) { cur.city = city; changed = true; }
+                if (lastname && lastname !== (cur.lastname || '').trim()) { cur.lastname = lastname; changed = true; }
+                if (name && name !== (cur.name || '').trim()) { cur.name = name; changed = true; }
+                return changed ? 'updated' : 'duplicate';
+            }
+
+            militants.push({
+                name: name || (email ? email.split('@')[0] : 'Contact'),
+                lastname: lastname,
+                company: company,
+                city: city,
+                phone: normPhone,
+                email: email
+            });
+            return 'added';
+        }
+
+        function addMilitant() {
+            const name = document.getElementById('m-name').value.trim();
+            const lastname = document.getElementById('m-lastname').value.trim();
+            const company = document.getElementById('m-company').value.trim();
+            const city = document.getElementById('m-city').value.trim();
+            const email = document.getElementById('m-email').value.trim();
+            let phone = cleanPhone(document.getElementById('m-phone').value);
+
+            if (!name && !email && !phone) { alert("Indique au moins un prénom, un téléphone ou un e-mail."); return; }
+            if (!phone && !email) { alert("Ajoute au moins un numéro de téléphone ou une adresse e-mail."); return; }
+
+            const res = upsertContactRecord({ name, lastname, company, city, phone, email });
+            if (res === 'duplicate') {
+                alert("⚠ Ce contact (même numéro ou même e-mail) est déjà dans le carnet !");
+                return;
+            }
+
+            sortMilitants();
+            document.getElementById('m-name').value = '';
+            document.getElementById('m-lastname').value = '';
+            document.getElementById('m-company').value = '';
+            document.getElementById('m-city').value = '';
+            document.getElementById('m-phone').value = '';
+            document.getElementById('m-email').value = '';
+            saveData();
+            renderMilitants();
+        }
+
+        function editMilitant(index) {
+            let m = militants[index];
+            const newName = prompt("Prénom :", m.name);
+            if (newName === null) return;
+            const newLastname = prompt("Nom :", m.lastname || "");
+            if (newLastname === null) return;
+            const newCompany = prompt("Libellé (ex: LFI Moret) :", m.company || "");
+            if (newCompany === null) return;
+            const newCity = prompt("Ville :", m.city || "");
+            if (newCity === null) return;
+            const newPhone = prompt("Téléphone (optionnel si mail) :", m.phone || "");
+            if (newPhone === null) return;
+            const newEmail = prompt("Email (optionnel si tél) :", m.email || "");
+            if (newEmail === null) return;
+
+            militants[index] = {
+                name: newName.trim(),
+                lastname: newLastname.trim(),
+                company: newCompany.trim(),
+                city: newCity.trim(),
+                phone: cleanPhone(newPhone),
+                email: newEmail.trim()
+            };
+            sortMilitants();
+            saveData();
+            renderMilitants();
+        }
+
+        function triggerContactsSync() {
+            db.ref('googleContactsSync').once('value', (snap) => {
+                const synced = snap.val();
+                if (!synced) {
+                    alert("Aucune synchronisation récente trouvée dans Firebase ('googleContactsSync'). Tu peux importer un CSV ci-dessous ou vérifier ton workflow de synchro Google Contacts.");
+                    return;
+                }
+                const list = Array.isArray(synced) ? synced : Object.values(synced);
+                let added = 0;
+                let updated = 0;
+                let skippedNoChannel = 0;
+                list.forEach(c => {
+                    const rawP = c.phone || c.tel || c.mobile || c.phoneNumber || '';
+                    const res = upsertContactRecord({
+                        name: c.name || c.firstName || c.givenName || "",
+                        lastname: c.lastname || c.lastName || c.familyName || "",
+                        company: c.company || c.tag || c.label || c.organization || "",
+                        city: c.city || "",
+                        phone: rawP,
+                        email: c.email || c.mail || ""
+                    });
+                    if (res === 'added') added++;
+                    else if (res === 'updated') updated++;
+                    else if (res === 'no_channel' || res === 'invalid') skippedNoChannel++;
+                });
+                sortMilitants();
+                saveData();
+                renderMilitants();
+                alert(`Synchro terminée : ${added} ajouté(s), ${updated} mis à jour sur ${list.length} reçus dans Firebase (${skippedNoChannel} sans téléphone ni mail ignorés).`);
+            });
+        }
+
+        function setMilitantLabelFilter(label) {
+            activeMilitantLabelFilter = label;
+            renderMilitants();
+        }
+
+        function renderMilitants() {
+            sortMilitants();
+            const mContainer = document.getElementById('militants-ul');
+            const summaryContainer = document.getElementById('militants-label-summary');
+            const searchInput = document.getElementById('militant-search');
+            if (!mContainer) return;
+
+            const labelCounts = {};
+            let noLabelCount = 0;
+            militants.forEach(m => {
+                const lbl = (m.company || '').trim();
+                if (!lbl) {
+                    noLabelCount++;
+                } else {
+                    labelCounts[lbl] = (labelCounts[lbl] || 0) + 1;
+                }
+            });
+
+            if (activeMilitantLabelFilter !== 'all' && activeMilitantLabelFilter !== '__none__' && !labelCounts[activeMilitantLabelFilter]) {
+                activeMilitantLabelFilter = 'all';
+            }
+
+            if (summaryContainer) {
+                const sortedLabels = Object.keys(labelCounts).sort((a, b) => a.localeCompare(b));
+                let pillsHtml = `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === 'all' ? 'active' : ''}" onclick="setMilitantLabelFilter('all')">Tous (${militants.length})</button>`;
+                sortedLabels.forEach(lbl => {
+                    const isAct = activeMilitantLabelFilter === lbl;
+                    pillsHtml += `<button type="button" class="label-pill-btn ${isAct ? 'active' : ''}" onclick="setMilitantLabelFilter('${escapeHtmlAttr(lbl).replace(/'/g, "\\'")}')">${escapeHtmlAttr(lbl)} (${labelCounts[lbl]})</button>`;
+                });
+                if (noLabelCount > 0) {
+                    pillsHtml += `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === '__none__' ? 'active' : ''}" onclick="setMilitantLabelFilter('__none__')">Sans libellé (${noLabelCount})</button>`;
+                }
+                summaryContainer.innerHTML = pillsHtml;
+            }
+
+            let filter = searchInput ? searchInput.value.toLowerCase() : '';
+            mContainer.innerHTML = '';
+
+            let filtered = militants.filter(m => {
+                const lbl = (m.company || '').trim();
+                if (activeMilitantLabelFilter === '__none__' && lbl !== '') return false;
+                if (activeMilitantLabelFilter !== 'all' && activeMilitantLabelFilter !== '__none__' && lbl !== activeMilitantLabelFilter) return false;
+
+                let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone || ''} ${m.email || ''}`.toLowerCase();
+                return fullName.includes(filter);
+            });
+
+            filtered.forEach((m) => {
+                let realIndex = militants.indexOf(m);
+                let compBadge = m.company ? ` <span class="tag bg-info">${escapeHtmlAttr(m.company)}</span>` : '';
+                let cityStr = m.city ? ` (${escapeHtmlAttr(m.city)})` : '';
+                const coordParts = [];
+                if (m.phone) coordParts.push(m.phone);
+                if (m.email) coordParts.push(m.email);
+                const coordStr = coordParts.join(' • ') || 'Aucune coordonnée';
+
+                mContainer.innerHTML += `
+                    <li class="list-group-item">
+                        <div>
+                            <strong>${escapeHtmlAttr(m.lastname ? m.name + ' ' + m.lastname : m.name)}</strong>${compBadge}${cityStr}
+                            <span style="color:var(--gray);">(${escapeHtmlAttr(coordStr)})</span>
+                        </div>
+                        <div style="display:flex; gap:5px;">
+                            <button class="edit-btn" onclick="editMilitant(${realIndex})">✏️</button>
+                            <button class="delete-btn" onclick="deleteMilitant(${realIndex})">❌</button>
+                        </div>
+                    </li>`;
+            });
+            if (filtered.length === 0) {
+                mContainer.innerHTML = '<li style="padding:10px; font-size:0.85rem; color:var(--gray); text-align:center;">Aucun contact trouvé.</li>';
+            }
+        }
+
+        function deleteMilitant(index) {
+            militants.splice(index, 1);
+            saveData();
+            renderMilitants();
+        }
+
+        function parseCSVLine(text) {
+            let result = [];
+            let cell = '';
+            let inQuotes = false;
+            for (let i = 0; i < text.length; i++) {
+                let c = text[i];
+                if (c === '"') {
+                    if (inQuotes && text[i + 1] === '"') { cell += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
+                } else if (c === ',' && !inQuotes) {
+                    result.push(cell.trim());
+                    cell = '';
+                } else {
+                    cell += c;
+                }
+            }
+            result.push(cell.trim());
+            return result;
+        }
+
+        function processCSVImport() {
+            const fileInput = document.getElementById('csv-file');
+            const file = fileInput.files[0];
+            if (!file) {
+                alert("Veuillez d'abord sélectionner un fichier CSV !");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                let lines = evt.target.result.split(/\r?\n/);
+                let addedCount = 0;
+                let updatedCount = 0;
+                let dupCount = 0;
+                let noChannelCount = 0;
+
+                if (lines.length < 2) { alert("Fichier CSV vide ou invalide."); return; }
+                let headers = parseCSVLine(lines[0]);
+
+                let fnIdx = headers.indexOf('First Name');
+                let lnIdx = headers.indexOf('Last Name');
+                let orgIdx = headers.indexOf('Organization Name');
+                let cityIdx = headers.indexOf('Address 1 - City');
+                let emailIdx = headers.indexOf('E-mail 1 - Value');
+
+                for (let i = 1; i < lines.length; i++) {
+                    let line = lines[i].trim();
+                    if (!line) continue;
+
+                    let cols = parseCSVLine(line);
+                    let name = fnIdx !== -1 ? cols[fnIdx] : (cols[0] || "");
+                    let lastname = lnIdx !== -1 ? cols[lnIdx] : (cols[1] || "");
+                    let company = orgIdx !== -1 ? cols[orgIdx] : (cols[2] || "");
+                    let city = cityIdx !== -1 ? cols[cityIdx] : (cols[3] || "");
+                    let email = emailIdx !== -1 ? cols[emailIdx] : "";
+
+                    if (!email) {
+                        const foundMail = cols.find(c => c && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
+                        if (foundMail) email = foundMail;
+                    }
+
+                    if (!name && !email) continue;
+
+                    let phone = "";
+                    for (let j = 0; j < cols.length; j++) {
+                        let val = cols[j];
+                        if (val && /^[0-9+() \-\.]+$/.test(val) && val.replace(/[^0-9]/g, '').length >= 9) {
+                            let parts = val.split(':::');
+                            for (let p of parts) {
+                                let cleaned = cleanPhone(p);
+                                if (cleaned.length >= 9 && !cleaned.includes('http')) {
+                                    phone = cleaned;
+                                    break;
+                                }
+                            }
+                            if (phone) break;
+                        }
+                    }
+
+                    const res = upsertContactRecord({ name, lastname, company, city, phone, email });
+                    if (res === 'added') addedCount++;
+                    else if (res === 'updated') updatedCount++;
+                    else if (res === 'duplicate') dupCount++;
+                    else noChannelCount++;
+                }
+
+                sortMilitants();
+                saveData();
+                renderMilitants();
+                alert(`Import terminé !\n- Ajoutés : ${addedCount}\n- Mis à jour : ${updatedCount}\n- Doublons inchangés : ${dupCount}\n- Sans téléphone ni e-mail rejetés : ${noChannelCount}`);
+                fileInput.value = '';
+            };
+            reader.readAsText(file);
+        }
+    </script>
+    <script>
+        let deferredInstallPrompt = null;
+
+        function createFallbackAppIconDataUrl(size = 512) {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#e53935';
+                ctx.fillRect(0, 0, size, size);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.round(size * 0.34)}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('SMS', size / 2, size / 2);
+                return canvas.toDataURL('image/png');
+            } catch (e) {
+                return 'app-icon.png';
+            }
+        }
+
+        function resolveAppIconUrl() {
+            try {
+                return new URL('app-icon.png', window.location.href).href;
+            } catch (e) {
+                return 'app-icon.png';
+            }
+        }
+
+        function setupReliableManifest() {
+            const iconUrl = resolveAppIconUrl();
+            const baseUrl = iconUrl.replace(/[^/]*$/, "");
+            const manifestObj = {
+                name: "SMS Militants",
+                short_name: "SMS Militants",
+                start_url: baseUrl,
+                scope: baseUrl,
+                display: "standalone",
+                background_color: "#f4f6f9",
+                theme_color: "#e53935",
+                icons: [
+                    { src: iconUrl, sizes: "192x192", type: "image/png", purpose: "any" },
+                    { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any" }
+                ]
+            };
+            const existingLink = document.querySelector('link[rel="manifest"]');
+            if (existingLink) {
+                existingLink.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
+            }
+        }
+
+        function updateInstallButtonsVisibility() {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const installBtns = document.querySelectorAll('.pwa-install-btn');
+            installBtns.forEach(btn => {
+                btn.style.display = isStandalone ? 'none' : 'inline-flex';
+            });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateInstallButtonsVisibility();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateInstallButtonsVisibility();
+        });
+
+        async function installPwaApp() {
+            if (deferredInstallPrompt) {
+                try {
+                    deferredInstallPrompt.prompt();
+                    const choiceResult = await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    updateInstallButtonsVisibility();
+                    if (choiceResult && choiceResult.outcome === 'accepted') {
+                        alert("Application SMS Militants installée sur l'appareil !");
+                        return;
+                    }
+                } catch (e) {
+                    deferredInstallPrompt = null;
+                }
+            }
+
+            const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+            if (isIos) {
+                alert("Sur iPhone / iPad (Safari) : appuie sur Partager (carré avec flèche) puis sélectionne « Sur l'écran d'accueil ».");
+            } else {
+                alert("Pour ajouter l'application sur ce téléphone : ouvre le menu du navigateur (⋮ en haut à droite) puis appuie sur « Ajouter à l'écran d'accueil » ou « Installer l'application ».");
+            }
+        }
+
+        function ensureFaviconAndTouchIcons() {
+            const iconUrl = resolveAppIconUrl();
+            const cacheBustedUrl = iconUrl + (iconUrl.includes('?') ? '&' : '?') + 'v=20261207';
+            const fav = document.getElementById('favicon-link');
+            const shortcut = document.querySelector('link[rel="shortcut icon"]') || document.createElement('link');
+            shortcut.rel = 'shortcut icon';
+            shortcut.type = 'image/png';
+            shortcut.href = cacheBustedUrl;
+            if (!shortcut.parentNode) document.head.appendChild(shortcut);
+
+            const apple = document.getElementById('apple-icon-link');
+            const prep = document.getElementById('apple-icon-precomposed-link');
+            const ms = document.getElementById('ms-tile-meta');
+            if (fav) fav.href = cacheBustedUrl;
+            if (apple) apple.href = cacheBustedUrl;
+            if (prep) prep.href = cacheBustedUrl;
+            if (ms) ms.content = cacheBustedUrl;
+            document.querySelectorAll('img[src="app-icon.png"]').forEach(img => {
+                img.src = cacheBustedUrl;
+            });
+        }
+
+        window.addEventListener('load', () => {
+            ensureFaviconAndTouchIcons();
+            setupReliableManifest();
+            updateInstallButtonsVisibility();
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            fetch(event.request).catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
+                } catch (e) {}
+            }
+        });
+    </script>
+</body>
+</html>
