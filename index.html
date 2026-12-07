@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SMS Militants - Coordination & Statistiques</title>
-    
+
     <!-- Favicon et Icônes tactiles renforcées pour mobile -->
     <link rel="icon" type="image/png" href="app-icon.png">
     <link rel="apple-touch-icon" href="app-icon.png">
     <link rel="apple-touch-icon-precomposed" href="app-icon.png">
     <meta name="msapplication-TileImage" content="app-icon.png">
-    
+
     <!-- Manifeste PWA -->
     <link rel="manifest" href="data:application/manifest+json;charset=utf-8,{
       &quot;name&quot;: &quot;SMS Militants&quot;,
@@ -46,7 +46,7 @@
             color: var(--text);
             margin: 0;
             padding: 0;
-            padding-bottom: 50px;
+            padding-bottom: 60px;
         }
 
         header {
@@ -74,6 +74,7 @@
             font-size: 1.6rem;
             cursor: pointer;
             padding: 5px 10px;
+            width: auto;
         }
 
         .side-drawer {
@@ -104,7 +105,7 @@
             align-items: center;
         }
 
-        .drawer-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--gray); }
+        .drawer-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--gray); width: auto; }
 
         .drawer-nav-item {
             background: none;
@@ -135,7 +136,7 @@
         .drawer-overlay.open { display: block; }
 
         .container {
-            max-width: 650px;
+            max-width: 680px;
             margin: 20px auto;
             padding: 0 15px;
         }
@@ -177,9 +178,9 @@
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 12px 20px;
+            padding: 12px 16px;
             border-radius: 8px;
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: bold;
             cursor: pointer;
             width: 100%;
@@ -222,7 +223,7 @@
             margin: 10px 0;
         }
 
-        .actions-flex { display: flex; gap: 10px; margin-top: 10px; }
+        .actions-flex { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
         .list-group { list-style: none; padding: 0; margin: 0; }
         .list-group-item {
             display: flex;
@@ -231,6 +232,7 @@
             padding: 10px;
             border-bottom: 1px solid #edf2f7;
             font-size: 0.9rem;
+            gap: 8px;
         }
 
         .delete-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-weight: bold; width: auto; padding: 5px; }
@@ -249,7 +251,7 @@
             border: 1px solid transparent;
         }
         .stats-badge:hover { border-color: var(--gray); opacity: 0.9; }
-        
+
         .nav-tabs { display: flex; gap: 10px; margin-bottom: 15px; }
         .nav-tabs button {
             background: #e2e8f0;
@@ -263,29 +265,33 @@
         .view-section { display: none; }
         .view-section.active { display: block; }
 
-        .modal {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 2000;
-            padding: 15px; box-sizing: border-box;
+        .selection-box {
+            max-height: 320px;
+            overflow-y: auto;
+            margin: 12px 0;
+            padding: 6px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
         }
-        .modal.open { display: flex; }
-        .modal-content {
-            background: white; width: 100%; max-width: 520px; max-height: 85vh; border-radius: 14px;
-            padding: 20px; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-            box-sizing: border-box;
+        .selection-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 10px;
+            background: #ffffff;
+            border: 1px solid #edf2f7;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
         }
-        .modal-body { 
-            overflow-y: auto; flex: 1; margin: 12px 0; padding: 5px; 
-            border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc;
-        }
-        .modal-item-row {
-            display: flex; align-items: center; gap: 12px; padding: 8px 10px;
-            background: #ffffff; border: 1px solid #edf2f7; border-radius: 8px; margin-bottom: 8px;
-            cursor: pointer; transition: background 0.15s;
-        }
-        .modal-item-row:hover { background: #edf2f7; }
-        .modal-item-row input[type="checkbox"] {
-            width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--primary);
+        .selection-row:hover { background: #edf2f7; }
+        .selection-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            cursor: pointer;
+            accent-color: var(--primary);
         }
     </style>
 </head>
@@ -320,46 +326,11 @@
         </div>
         <button id="nav-btn-agenda" class="drawer-nav-item active" onclick="switchView('agenda')">📅 Agenda</button>
         <button id="nav-btn-campaigns" class="drawer-nav-item" onclick="switchView('campaigns')">📋 Campagnes</button>
+        <button id="nav-btn-launch" class="drawer-nav-item" onclick="switchView('launch')">🚀 Lancer Campagne</button>
         <button id="nav-btn-templates" class="drawer-nav-item" onclick="switchView('templates')">💬 Messages Types</button>
         <button id="nav-btn-militants" class="drawer-nav-item" onclick="switchView('militants')">👥 Militants</button>
         <button id="nav-btn-stats" class="drawer-nav-item" onclick="switchView('stats')">📊 Statistiques</button>
     </nav>
-
-    <!-- MODALE DE SELECTION -->
-    <div id="militant-modal" class="modal">
-        <div class="modal-content">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #edf2f7; padding-bottom: 10px; margin-bottom: 10px;">
-                <h3 id="modal-title" style="margin:0; color:var(--primary-dark); font-size: 1.15rem;">Sélectionner les militants</h3>
-                <button onclick="closeMilitantModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--gray); width:auto; padding:0;">✕</button>
-            </div>
-
-            <div id="modal-step-tags" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
-                <p style="font-size:0.85rem; color:var(--gray); margin:0 0 10px 0;"><strong>Étape 1 :</strong> Cochez un ou plusieurs tags/entreprises :</p>
-                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                    <button onclick="toggleSelectAllTags(true)" class="btn-secondary" style="padding:8px; font-size:0.8rem;">Tout cocher</button>
-                    <button onclick="toggleSelectAllTags(false)" class="btn-secondary" style="padding:8px; font-size:0.8rem;">Tout décocher</button>
-                </div>
-                <div id="modal-tags-checkboxes-container" class="modal-body"></div>
-                <button onclick="goToModalMilitantsStep()" style="background:var(--info); margin-top:5px;">Suivant : Choisir les militants ➔</button>
-            </div>
-
-            <div id="modal-step-militants" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <button onclick="backToModalTagsStep()" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem; background:var(--gray);">⬅ Retour aux tags</button>
-                    <div style="display: flex; gap: 6px;">
-                        <button onclick="toggleSelectAllMilitants(true)" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;">Tout cocher</button>
-                        <button onclick="toggleSelectAllMilitants(false)" class="btn-secondary" style="padding:6px 10px; font-size:0.8rem;">Tout décocher</button>
-                    </div>
-                </div>
-                <input type="text" id="modal-search" placeholder="🔍 Rechercher par prénom, nom, ville..." oninput="renderModalMilitantsList()" style="margin-bottom:10px; font-size:0.85rem;">
-                <div class="modal-body" id="modal-militants-list" style="background:#fff;"></div>
-                <div style="display: flex; gap: 10px; margin-top: 5px;">
-                    <button onclick="closeMilitantModal()" class="btn-secondary" style="background:var(--gray);">Annuler</button>
-                    <button onclick="confirmCampaignSelection()">Valider et enregistrer</button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <div class="container">
 
@@ -379,7 +350,44 @@
             </div>
         </div>
 
-        <!-- 2. VUE CAMPAGNES -->
+        <!-- 2. PAGE DÉDIÉE : LANCER / COMPLÉTER UNE CAMPAGNE -->
+        <div id="view-launch" class="view-section">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+                    <h2 id="launch-page-title" style="margin:0; border:none; padding:0;">🚀 Préparer la campagne</h2>
+                    <button onclick="switchView('agenda')" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem; background:var(--gray);">⬅ Retour</button>
+                </div>
+                <p id="launch-event-summary" style="font-size:0.85rem; color:var(--gray); background:#f8fafc; padding:8px 12px; border-radius:8px; margin-top:0;"></p>
+
+                <div id="launch-step-tags">
+                    <p style="font-size:0.85rem; color:var(--gray); margin:0 0 10px 0;"><strong>Étape 1 :</strong> Cochez un ou plusieurs tags / groupes :</p>
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <button onclick="toggleSelectAllTags(true)" class="btn-secondary" style="padding:8px; font-size:0.8rem;">Tout cocher</button>
+                        <button onclick="toggleSelectAllTags(false)" class="btn-secondary" style="padding:8px; font-size:0.8rem;">Tout décocher</button>
+                    </div>
+                    <div id="launch-tags-container" class="selection-box"></div>
+                    <button onclick="goToLaunchMilitantsStep()" style="background:var(--info);">Suivant : Choisir les militants ➔</button>
+                </div>
+
+                <div id="launch-step-militants" style="display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+                        <button onclick="backToLaunchTagsStep()" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem; background:var(--gray);">⬅ Retour aux tags</button>
+                        <div style="display: flex; gap: 6px;">
+                            <button onclick="toggleSelectAllMilitants(true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Tout cocher</button>
+                            <button onclick="toggleSelectAllMilitants(false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Tout décocher</button>
+                        </div>
+                    </div>
+                    <input type="text" id="launch-search" placeholder="🔍 Rechercher par prénom, nom, ville, email..." oninput="renderLaunchMilitantsList()" style="margin-bottom:10px; font-size:0.85rem;">
+                    <div class="selection-box" id="launch-militants-list" style="background:#fff;"></div>
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="switchView('agenda')" class="btn-secondary" style="background:var(--gray);">Annuler</button>
+                        <button onclick="confirmCampaignSelection()">✅ Valider et ouvrir la campagne</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. VUE CAMPAGNES -->
         <div id="view-campaigns" class="view-section">
             <div class="card">
                 <h2>📋 Suivi des Campagnes</h2>
@@ -398,12 +406,12 @@
             </div>
         </div>
 
-        <!-- 3. VUE MESSAGES TYPES -->
+        <!-- 4. VUE MESSAGES TYPES & PARAMÈTRES IA / SMSGATE -->
         <div id="view-templates" class="view-section">
             <div class="card">
                 <h2>💬 Gestion des Messages Types</h2>
                 <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{prenom}</strong>, <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong></p>
-                
+
                 <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 15px;">
                     <label style="font-size:0.85rem;">Ajouter une catégorie :</label>
                     <input type="text" id="new-cat-label" placeholder="Ex: Rappel Jour-même" style="margin-bottom:10px;">
@@ -425,24 +433,35 @@
                     </div>
                 </div>
 
+                <div style="background: #f0fff4; padding: 12px; border-radius: 8px; border: 1px solid #c6f6d5; margin-bottom: 15px;">
+                    <label style="font-size:0.85rem; color:#276749;">📡 Passerelle SMSGate Android (optionnel - envoi groupé personnalisé) :</label>
+                    <input type="text" id="smsgate-webhook-url" placeholder="URL Webhook / Passerelle (ex: https://...)" style="margin-bottom:8px; font-size:0.85rem; background:#fff;">
+                    <button onclick="saveSmsGateUrl()" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem; background:var(--success);">Enregistrer la passerelle</button>
+                </div>
+
                 <div id="templates-list-grouped"></div>
             </div>
         </div>
 
-        <!-- 4. VUE MILITANTS -->
+        <!-- 5. VUE MILITANTS -->
         <div id="view-militants" class="view-section">
             <div class="card">
                 <h2>👥 Carnet de Militants</h2>
-                
+
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <input type="text" id="m-name" placeholder="Prénom" style="margin-bottom:10px; flex: 1; min-width: 80px;">
                     <input type="text" id="m-lastname" placeholder="Nom" style="margin-bottom:10px; flex: 1; min-width: 80px;">
                     <input type="text" id="m-company" placeholder="Tag (ex: LFI)" style="margin-bottom:10px; flex: 1; min-width: 90px;">
                     <input type="text" id="m-city" placeholder="Ville" style="margin-bottom:10px; flex: 1; min-width: 90px;">
                     <input type="tel" id="m-phone" placeholder="0600000000" style="margin-bottom:10px; flex: 1; min-width: 100px;">
+                    <input type="email" id="m-email" placeholder="Email (optionnel)" style="margin-bottom:10px; flex: 1; min-width: 140px;">
                 </div>
                 <button onclick="addMilitant()" class="btn-secondary">Ajouter un militant</button>
-                
+
+                <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px; display:flex; gap:10px; flex-wrap:wrap;">
+                    <button onclick="triggerContactsSync()" class="btn-secondary" style="background:var(--purple); flex:1;">🔄 Synchroniser Google Contacts</button>
+                </div>
+
                 <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
                     <label>Importer un CSV / Google Contacts :</label>
                     <input type="file" id="csv-file" accept=".csv" style="margin-bottom:10px;">
@@ -451,18 +470,18 @@
 
                 <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
                     <label>Filtrer les militants :</label>
-                    <input type="text" id="militant-search" placeholder="Rechercher par prénom, nom, entreprise ou ville..." oninput="renderMilitants()" style="margin-bottom:0;">
+                    <input type="text" id="militant-search" placeholder="Rechercher par prénom, nom, tag, ville ou email..." oninput="renderMilitants()" style="margin-bottom:0;">
                 </div>
 
                 <ul id="militants-ul" class="list-group" style="margin-top: 15px;"></ul>
             </div>
         </div>
 
-        <!-- 5. VUE STATISTIQUES -->
+        <!-- 6. VUE STATISTIQUES -->
         <div id="view-stats" class="view-section">
             <div class="card" style="background: #fffaf0; border: 1px solid #feebc8;">
                 <h2 style="color: #c05621;">📊 Rétrospective & Statistiques</h2>
-                
+
                 <div class="nav-tabs" style="margin-bottom: 15px;">
                     <button id="tab-stat-date" class="active" onclick="switchStatTab('date')">📅 Par Date</button>
                     <button id="tab-stat-action" onclick="switchStatTab('action')">📌 Par Action</button>
@@ -556,6 +575,16 @@
             alert(val ? "Clé API enregistrée sur cet appareil." : "Clé API effacée.");
         }
 
+        function getSmsGateUrl() {
+            return localStorage.getItem('sms_militants_smsgate_url') || '';
+        }
+
+        function saveSmsGateUrl() {
+            const val = document.getElementById('smsgate-webhook-url').value.trim();
+            localStorage.setItem('sms_militants_smsgate_url', val);
+            alert(val ? "URL passerelle SMSGate enregistrée sur cet appareil." : "URL passerelle effacée.");
+        }
+
         async function polishSmsWithAI(rawMessage, contextInfo) {
             const apiKey = getGeminiKey();
             if (!apiKey) {
@@ -599,43 +628,45 @@ SMS à corriger : ${rawMessage}`;
         let militants = [];
         let campaigns = {};
         let calendarEvents = [];
-        
-        let activeCampaignFilters = {}; 
-        let activeCampaignSorts = {};   
+
+        let activeCampaignFilters = {};
+        let activeCampaignSorts = {};
         let expandedCampaigns = {};
-        let campaignSearches = {}; 
-        let globalStatStatusFilter = 'all'; 
+        let campaignSearches = {};
+        let globalStatStatusFilter = 'all';
 
         let currentTab = 'upcoming';
         let currentCampTab = 'current';
         let currentStatTab = 'date';
 
-        let modalTargetEventId = null;
-        let modalCachedEventData = null;
+        let launchTargetEventId = null;
+        let launchCachedEventData = null;
 
         function initAppData() {
             const keyInput = document.getElementById('gemini-api-key');
             if (keyInput) keyInput.value = getGeminiKey();
+            const gateInput = document.getElementById('smsgate-webhook-url');
+            if (gateInput) gateInput.value = getSmsGateUrl();
 
-            db.ref('templates').on('value', (snap) => { 
-                if(snap.val()) { 
+            db.ref('templates').on('value', (snap) => {
+                if(snap.val()) {
                     let data = snap.val();
                     if(Array.isArray(data)) {
                         let fixed = {};
                         data.forEach((item, idx) => { if(item) fixed["cat_" + idx] = item; });
                         templates = fixed;
                     } else { templates = data; }
-                    renderTemplates(); 
-                } 
+                    renderTemplates();
+                }
             });
             db.ref('militants').on('value', (snap) => { if(snap.val()) { militants = snap.val(); sortMilitants(); renderUI(); } });
             db.ref('campaigns').on('value', (snap) => { if(snap.val()) { campaigns = snap.val(); renderUI(); } });
-            db.ref('calendarEvents').on('value', (snap) => { 
-                if(snap.val()) { 
+            db.ref('calendarEvents').on('value', (snap) => {
+                if(snap.val()) {
                     let rawEvents = snap.val();
                     calendarEvents = rawEvents.map(ev => ({ ...ev }));
-                    renderCalendarEvents(); 
-                } 
+                    renderCalendarEvents();
+                }
             });
         }
 
@@ -662,9 +693,10 @@ SMS à corriger : ${rawMessage}`;
         }
 
         function switchView(viewName) {
-            ['agenda', 'campaigns', 'templates', 'militants', 'stats'].forEach(v => {
+            ['agenda', 'launch', 'campaigns', 'templates', 'militants', 'stats'].forEach(v => {
                 document.getElementById(`view-${v}`).className = (v === viewName) ? 'view-section active' : 'view-section';
-                document.getElementById(`nav-btn-${v}`).className = (v === viewName) ? 'drawer-nav-item active' : 'drawer-nav-item';
+                const navBtn = document.getElementById(`nav-btn-${v}`);
+                if (navBtn) navBtn.className = (v === viewName) ? 'drawer-nav-item active' : 'drawer-nav-item';
             });
             if(document.getElementById('side-drawer').classList.contains('open')) {
                 toggleDrawer();
@@ -737,7 +769,7 @@ SMS à corriger : ${rawMessage}`;
 
                 select.innerHTML += `<option value="${cat}">${catLabel}</option>`;
                 container.innerHTML += `<div style="font-weight:bold; margin-top:12px; color:var(--primary-dark); font-size:0.9rem; display:flex; justify-content:space-between;"><span>${catLabel}</span> <button class="delete-btn" onclick="deleteCategory('${cat}')" style="font-size:0.75rem;">Supprimer</button></div>`;
-                
+
                 if(Array.isArray(catList) && catList.length > 0) {
                     catList.forEach((t, index) => {
                         container.innerHTML += `
@@ -798,7 +830,7 @@ SMS à corriger : ${rawMessage}`;
                 return;
             }
 
-            const now = new Date().getTime(); 
+            const now = new Date().getTime();
             const startStr = document.getElementById('filter-start').value;
             const endStr = document.getElementById('filter-end').value;
             let startTime = startStr ? new Date(startStr).setHours(0,0,0,0) : null;
@@ -840,7 +872,7 @@ SMS à corriger : ${rawMessage}`;
                 let activeCampBadge = '';
                 if(campaigns[eventId]) {
                     let totalM = campaigns[eventId].queue ? campaigns[eventId].queue.length : 0;
-                    activeCampBadge = `<div style="margin-top:6px;"><button onclick="goToCampaign('${eventId}')" class="tag bg-success" style="border:none; cursor:pointer; font-size:0.75rem; padding:5px 10px;">📋 Campagne active (${totalM} militants) — Cliquer pour voir</button></div>`;
+                    activeCampBadge = `<div style="margin-top:6px;"><button onclick="goToCampaign('${eventId}')" class="tag bg-success" style="border:none; cursor:pointer; font-size:0.75rem; padding:5px 10px; width:auto;">📋 Campagne active (${totalM} militants) — Cliquer pour voir</button></div>`;
                 }
 
                 html += `
@@ -848,7 +880,7 @@ SMS à corriger : ${rawMessage}`;
                         <div style="font-weight:bold; font-size:1rem; margin-bottom:4px;">${ev.summary}</div>
                         <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${dateTimeStr} <br>📍 ${locationStr || 'Lieu non spécifié'}</div>
                         ${activeCampBadge}
-                        <button onclick="openMilitantModalForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0})" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">📂 Lancer la campagne SMS</button>
+                        <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0})" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
                     </div>`;
             });
             html += '</div>';
@@ -861,85 +893,82 @@ SMS à corriger : ${rawMessage}`;
             renderCampaigns();
         }
 
-        function openMilitantModalForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp) {
+        function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp) {
             if(militants.length === 0) { alert("Ajoute d'abord des militants !"); return; }
-            modalTargetEventId = eventId;
-            modalCachedEventData = { originalName: actionName, name: actionName, date: actionDate, rawDate: rawDateStr, location: actionLocation, timestamp: timestamp };
-            
-            document.getElementById('modal-title').innerText = `Sélection - ${actionName}`;
-            renderModalTagsStep();
-            document.getElementById('militant-modal').classList.add('open');
+            launchTargetEventId = eventId;
+            launchCachedEventData = { originalName: actionName, name: actionName, date: actionDate, rawDate: rawDateStr, location: actionLocation, timestamp: timestamp };
+
+            document.getElementById('launch-page-title').innerText = `🚀 Sélection - ${actionName}`;
+            document.getElementById('launch-event-summary').innerText = `📅 ${actionDate}  •  📍 ${actionLocation || 'Lieu non spécifié'}`;
+            renderLaunchTagsStep();
+            switchView('launch');
         }
 
         function openAddMilitantsToCampaign(eventId) {
-            modalTargetEventId = eventId;
-            document.getElementById('modal-title').innerText = `Ajouter des militants à la campagne`;
-            renderModalTagsStep();
-            document.getElementById('militant-modal').classList.add('open');
+            launchTargetEventId = eventId;
+            const camp = campaigns[eventId];
+            document.getElementById('launch-page-title').innerText = `➕ Ajouter des militants`;
+            document.getElementById('launch-event-summary').innerText = camp ? `${camp.originalName || camp.name} — ${camp.date}` : '';
+            renderLaunchTagsStep();
+            switchView('launch');
         }
 
-        function closeMilitantModal() {
-            document.getElementById('militant-modal').classList.remove('open');
-            modalTargetEventId = null;
-        }
+        function renderLaunchTagsStep() {
+            document.getElementById('launch-step-tags').style.display = 'block';
+            document.getElementById('launch-step-militants').style.display = 'none';
 
-        function renderModalTagsStep() {
-            document.getElementById('modal-step-tags').style.display = 'flex';
-            document.getElementById('modal-step-militants').style.display = 'none';
-
-            let container = document.getElementById('modal-tags-checkboxes-container');
+            let container = document.getElementById('launch-tags-container');
             let companies = [...new Set(militants.map(m => m.company).filter(Boolean))].sort();
 
             let html = '';
             companies.forEach((comp) => {
                 html += `
-                    <div class="modal-item-row" onclick="const cb=this.querySelector('input'); cb.checked=!cb.checked;">
-                        <input type="checkbox" class="modal-tag-checkbox" value="${comp}">
+                    <div class="selection-row" onclick="const cb=this.querySelector('input'); cb.checked=!cb.checked;">
+                        <input type="checkbox" class="launch-tag-checkbox" value="${comp}">
                         <span class="tag bg-info">${comp}</span>
                     </div>`;
             });
             if(companies.length === 0) {
-                html = '<p style="font-size:0.85rem; color:var(--gray); text-align:center; padding:20px;">Aucun tag / entreprise trouvé dans les militants.</p>';
+                html = '<p style="font-size:0.85rem; color:var(--gray); text-align:center; padding:20px;">Aucun tag / groupe trouvé dans les militants.</p>';
             }
             container.innerHTML = html;
         }
 
         function toggleSelectAllTags(select) {
-            let checkboxes = document.querySelectorAll('.modal-tag-checkbox');
-            checkboxes.forEach(cb => cb.checked = select);
+            document.querySelectorAll('.launch-tag-checkbox').forEach(cb => cb.checked = select);
         }
 
-        function goToModalMilitantsStep() {
-            document.getElementById('modal-step-tags').style.display = 'none';
-            document.getElementById('modal-step-militants').style.display = 'flex';
-            document.getElementById('modal-search').value = '';
-            renderModalMilitantsList();
+        function goToLaunchMilitantsStep() {
+            document.getElementById('launch-step-tags').style.display = 'none';
+            document.getElementById('launch-step-militants').style.display = 'block';
+            document.getElementById('launch-search').value = '';
+            renderLaunchMilitantsList();
         }
 
-        function backToModalTagsStep() {
-            document.getElementById('modal-step-militants').style.display = 'none';
-            document.getElementById('modal-step-tags').style.display = 'flex';
+        function backToLaunchTagsStep() {
+            document.getElementById('launch-step-militants').style.display = 'none';
+            document.getElementById('launch-step-tags').style.display = 'block';
         }
 
-        function renderModalMilitantsList() {
-            const container = document.getElementById('modal-militants-list');
-            const searchInput = document.getElementById('modal-search');
+        function renderLaunchMilitantsList() {
+            const container = document.getElementById('launch-militants-list');
+            const searchInput = document.getElementById('launch-search');
             if(!container) return;
 
             let filter = searchInput ? searchInput.value.toLowerCase() : '';
             let selectedTags = [];
-            document.querySelectorAll('.modal-tag-checkbox:checked').forEach(cb => selectedTags.push(cb.value));
+            document.querySelectorAll('.launch-tag-checkbox:checked').forEach(cb => selectedTags.push(cb.value));
 
             let existingPhones = [];
-            if(campaigns[modalTargetEventId] && campaigns[modalTargetEventId].queue) {
-                existingPhones = campaigns[modalTargetEventId].queue.map(q => cleanPhone(q.phone));
+            if(campaigns[launchTargetEventId] && campaigns[launchTargetEventId].queue) {
+                existingPhones = campaigns[launchTargetEventId].queue.map(q => cleanPhone(q.phone));
             }
 
             let html = '';
             militants.forEach((m, idx) => {
                 if(selectedTags.length > 0 && (!m.company || !selectedTags.includes(m.company))) return;
 
-                let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone}`.toLowerCase();
+                let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone} ${m.email || ''}`.toLowerCase();
                 if(filter && !fullName.includes(filter)) return;
 
                 let isAlreadyIn = existingPhones.includes(cleanPhone(m.phone));
@@ -948,11 +977,11 @@ SMS à corriger : ${rawMessage}`;
                 let displayName = m.lastname ? `${m.name} ${m.lastname}` : m.name;
 
                 html += `
-                    <div class="modal-item-row" onclick="const cb=this.querySelector('input'); if(!cb.disabled) cb.checked=!cb.checked;">
-                        <input type="checkbox" class="modal-militant-checkbox" value="${idx}" ${isAlreadyIn ? 'disabled' : 'checked'}>
+                    <div class="selection-row" onclick="const cb=this.querySelector('input'); if(!cb.disabled) cb.checked=!cb.checked;">
+                        <input type="checkbox" class="launch-militant-checkbox" value="${idx}" ${isAlreadyIn ? 'disabled' : 'checked'}>
                         <div style="flex:1; font-size:0.9rem;">
-                            <strong>${displayName}</strong> ${compBadge}${cityStr} 
-                            <span style="color:var(--gray);">(${m.phone})</span>
+                            <strong>${displayName}</strong> ${compBadge}${cityStr}
+                            <span style="color:var(--gray);">(${m.phone}${m.email ? ' • ' + m.email : ''})</span>
                             ${isAlreadyIn ? '<em style="color:var(--danger); font-size:0.75rem; margin-left:5px;">(déjà dedans)</em>' : ''}
                         </div>
                     </div>`;
@@ -961,12 +990,11 @@ SMS à corriger : ${rawMessage}`;
         }
 
         function toggleSelectAllMilitants(select) {
-            let checkboxes = document.querySelectorAll('.modal-militant-checkbox:not(:disabled)');
-            checkboxes.forEach(cb => cb.checked = select);
+            document.querySelectorAll('.launch-militant-checkbox:not(:disabled)').forEach(cb => cb.checked = select);
         }
 
         function confirmCampaignSelection() {
-            let checkboxes = document.querySelectorAll('.modal-militant-checkbox:checked:not(:disabled)');
+            let checkboxes = document.querySelectorAll('.launch-militant-checkbox:checked:not(:disabled)');
             let selectedMilitants = [];
             checkboxes.forEach(cb => {
                 let m = militants[parseInt(cb.value)];
@@ -977,6 +1005,7 @@ SMS à corriger : ${rawMessage}`;
                         company: m.company || "",
                         city: m.city || "",
                         phone: m.phone || "",
+                        email: m.email || "",
                         message: "",
                         status: 'À contacter',
                         sentAt: null,
@@ -986,29 +1015,28 @@ SMS à corriger : ${rawMessage}`;
                 }
             });
 
-            if(!campaigns[modalTargetEventId]) {
-                campaigns[modalTargetEventId] = {
-                    originalName: modalCachedEventData.originalName,
-                    name: modalCachedEventData.name,
-                    date: modalCachedEventData.date,
-                    rawDate: modalCachedEventData.rawDate,
-                    location: modalCachedEventData.location,
-                    timestamp: modalCachedEventData.timestamp || new Date().getTime(),
+            if(!campaigns[launchTargetEventId]) {
+                campaigns[launchTargetEventId] = {
+                    originalName: launchCachedEventData.originalName,
+                    name: launchCachedEventData.name,
+                    date: launchCachedEventData.date,
+                    rawDate: launchCachedEventData.rawDate,
+                    location: launchCachedEventData.location,
+                    timestamp: launchCachedEventData.timestamp || new Date().getTime(),
                     queue: selectedMilitants
                 };
             } else {
-                if(!campaigns[modalTargetEventId].queue) campaigns[modalTargetEventId].queue = [];
-                let currentPhones = campaigns[modalTargetEventId].queue.map(q => cleanPhone(q.phone));
+                if(!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
+                let currentPhones = campaigns[launchTargetEventId].queue.map(q => cleanPhone(q.phone));
                 selectedMilitants.forEach(sm => {
                     if(!currentPhones.includes(cleanPhone(sm.phone))) {
-                        campaigns[modalTargetEventId].queue.push(sm);
+                        campaigns[launchTargetEventId].queue.push(sm);
                     }
                 });
             }
 
             saveData();
-            closeMilitantModal();
-            expandedCampaigns[modalTargetEventId] = true;
+            expandedCampaigns[launchTargetEventId] = true;
             switchView('campaigns');
         }
 
@@ -1045,6 +1073,7 @@ SMS à corriger : ${rawMessage}`;
             const fullName = item.lastname ? `${item.name} ${item.lastname}` : item.name;
             const compTag = item.company ? ` <span class="tag bg-info">${item.company}</span>` : '';
             const cityStr = item.city ? ` (${item.city})` : '';
+            const emailStr = item.email ? ` • ${item.email}` : '';
 
             let historyList = item.history || [];
             if(item.sentAt && historyList.length === 0) {
@@ -1060,7 +1089,7 @@ SMS à corriger : ${rawMessage}`;
                 });
                 historyHtml += `</ul></div>`;
             } else {
-                historyHtml = `<div style="margin-top:6px; font-size:0.75rem; color:var(--gray);">🕒 Aucun SMS envoyé pour le moment.</div>`;
+                historyHtml = `<div style="margin-top:6px; font-size:0.75rem; color:var(--gray);">🕒 Aucun message envoyé pour le moment.</div>`;
             }
 
             let templateOptions = '';
@@ -1069,10 +1098,16 @@ SMS à corriger : ${rawMessage}`;
                 templateOptions += `<option value="${cat}">${cLabel}</option>`;
             }
 
+            const encodedBody = encodeURIComponent(item.message || '');
+            const encodedSubject = encodeURIComponent(campaigns[eventId]?.name || 'Action militante');
+            const mailLink = item.email
+                ? `<a href="mailto:${encodeURIComponent(item.email)}?subject=${encodedSubject}&body=${encodedBody}" style="flex:1;" onclick="markAsSent('${eventId}', ${realIndex}, 'Mail')"><button style="background:var(--info);">✉️ Mail</button></a>`
+                : '';
+
             return `
                 <div class="sms-item">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div><strong>${fullName}</strong>${compTag}${cityStr} <span style="color:var(--gray);">(${item.phone})</span></div>
+                        <div><strong>${fullName}</strong>${compTag}${cityStr} <span style="color:var(--gray);">(${item.phone}${emailStr})</span></div>
                         <div style="display:flex; align-items:center; gap:5px;">
                             <span class="tag ${badgeClass}">${displayStatus}</span>
                             <button class="delete-btn" onclick="removeMilitantFromCampaign('${eventId}', ${realIndex})" title="Retirer de la campagne" style="font-size:0.7rem;">❌</button>
@@ -1085,39 +1120,37 @@ SMS à corriger : ${rawMessage}`;
                         <button onclick="generateMessage('${eventId}', ${realIndex}, true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#6b46c1;">✨ IA</button>
                     </div>
                     ${historyHtml}
-                    <div class="actions-flex" style="margin-top:8px;"><a href="sms:${item.phone}?body=${encodeURIComponent(item.message || '')}" target="_blank" style="flex:1;" onclick="markAsSent('${eventId}', ${realIndex})"><button>📲 Envoyer le SMS</button></a></div>
+                    <div class="actions-flex" style="margin-top:8px;">
+                        <a href="sms:${item.phone}?body=${encodedBody}" target="_blank" style="flex:1;" onclick="markAsSent('${eventId}', ${realIndex}, 'SMS')"><button>📲 Envoyer SMS</button></a>
+                        ${mailLink}
+                    </div>
                     <div style="display:flex; gap:5px; margin-top:8px; flex-wrap:wrap;">
-                        <button onclick="setStatus('${eventId}', ${realIndex}, 'À contacter')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#4a5568;">🔄 À contacter</button>
-                        <button onclick="setStatus('${eventId}', ${realIndex}, 'En attente de réponse')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#d69e2e;">⏳ En attente</button>
-                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Peut-être')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#805ad5;">🤔 Peut-être</button>
-                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Participe')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#38a169;">✅ Oui</button>
-                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Refus')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#e53e3e;">❌ Non</button>
+                        <button onclick="setStatus('${eventId}', ${realIndex}, 'À contacter')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#4a5568; width:auto;">🔄 À contacter</button>
+                        <button onclick="setStatus('${eventId}', ${realIndex}, 'En attente de réponse')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#d69e2e; width:auto;">⏳ En attente</button>
+                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Peut-être')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#805ad5; width:auto;">🤔 Peut-être</button>
+                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Participe')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#38a169; width:auto;">✅ Oui</button>
+                        <button onclick="setStatus('${eventId}', ${realIndex}, 'Refus')" class="btn-secondary" style="font-size:0.7rem; padding:4px; background:#e53e3e; width:auto;">❌ Non</button>
                     </div>
                 </div>`;
         }
 
-        function updateCampaignSearch(eventId, val) {
-            campaignSearches[eventId] = val;
-            let queueContainer = document.getElementById(`queue_container_${eventId}`);
-            if(!queueContainer) { renderCampaigns(); return; }
-
+        function getFilteredSortedQueue(eventId) {
             let camp = campaigns[eventId];
-            let queueList = camp.queue || [];
+            let queueList = camp?.queue || [];
             let currentFilter = activeCampaignFilters[eventId] || 'all';
             let currentSort = activeCampaignSorts[eventId] || 'name';
-            let currentSearch = val.toLowerCase();
+            let currentSearch = (campaignSearches[eventId] || '').toLowerCase();
 
-            let filteredQueue = queueList.filter(item => {
-                let internalStatus = item.status === 'En attente de réponse' ? 'En attente de réponse' : item.status;
-                if (currentFilter !== 'all' && internalStatus !== currentFilter) return false;
+            let filtered = queueList.filter(item => {
+                if (currentFilter !== 'all' && item.status !== currentFilter) return false;
                 if (currentSearch) {
-                    let fullName = `${item.name} ${item.lastname || ''} ${item.company || ''} ${item.city || ''} ${item.phone}`.toLowerCase();
+                    let fullName = `${item.name} ${item.lastname || ''} ${item.company || ''} ${item.city || ''} ${item.phone} ${item.email || ''}`.toLowerCase();
                     if (!fullName.includes(currentSearch)) return false;
                 }
                 return true;
             });
 
-            filteredQueue.sort((a, b) => {
+            filtered.sort((a, b) => {
                 if (currentSort === 'name') {
                     let nameA = (a.name || '').toLowerCase();
                     let nameB = (b.name || '').toLowerCase();
@@ -1131,8 +1164,93 @@ SMS à corriger : ${rawMessage}`;
                 return 0;
             });
 
+            return { queueList, filtered };
+        }
+
+        function sendGroupSmsNative(eventId) {
+            const { filtered } = getFilteredSortedQueue(eventId);
+            const phones = filtered.map(i => cleanPhone(i.phone)).filter(Boolean);
+            if (!phones.length) { alert("Aucun numéro dans la liste filtrée."); return; }
+            const sampleMsg = filtered[0]?.message || "";
+            window.open(`sms:${phones.join(',')}?body=${encodeURIComponent(sampleMsg)}`, '_blank');
+        }
+
+        function sendGroupMailNative(eventId) {
+            const { filtered } = getFilteredSortedQueue(eventId);
+            const emails = filtered.map(i => (i.email || '').trim()).filter(Boolean);
+            if (!emails.length) { alert("Aucune adresse e-mail renseignée dans la liste filtrée."); return; }
+            const camp = campaigns[eventId];
+            const subject = encodeURIComponent(camp?.name || 'Action militante');
+            const body = encodeURIComponent(filtered[0]?.message || "");
+            window.location.href = `mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${subject}&body=${body}`;
+        }
+
+        async function sendGroupPersonalizedViaSmsGate(eventId) {
+            const { queueList, filtered } = getFilteredSortedQueue(eventId);
+            if (!filtered.length) { alert("Aucun militant dans la liste filtrée."); return; }
+
+            const camp = campaigns[eventId];
+            const gateUrl = getSmsGateUrl();
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+
+            let processedCount = 0;
+            for (const item of filtered) {
+                const realIndex = queueList.indexOf(item);
+                let msg = item.message;
+                if (!msg) {
+                    const defaultCat = Object.keys(templates)[0];
+                    const list = templates[defaultCat]?.list || ["Salut {prenom}, rdv pour {action} le {date} à {lieu}."];
+                    const tpl = list[Math.floor(Math.random() * list.length)];
+                    msg = tpl
+                        .replace(/{prenom}/g, item.name)
+                        .replace(/{action}/g, camp.name)
+                        .replace(/{date}/g, camp.date)
+                        .replace(/{lieu}/g, camp.location || "sur place");
+                    queueList[realIndex].message = msg;
+                }
+
+                if (gateUrl) {
+                    try {
+                        await fetch(gateUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                phone: cleanPhone(item.phone),
+                                message: msg,
+                                campaign: camp.name
+                            })
+                        });
+                    } catch (e) {
+                        console.warn("SMSGate fetch fallback:", e);
+                    }
+                }
+
+                queueList[realIndex].sentAt = dateStr;
+                queueList[realIndex].lastSentTimestamp = now.getTime();
+                if (!queueList[realIndex].history) queueList[realIndex].history = [];
+                queueList[realIndex].history.push({ date: `${dateStr} [SMSGate]`, message: msg });
+                if (queueList[realIndex].status === 'À contacter') {
+                    queueList[realIndex].status = 'En attente de réponse';
+                }
+                processedCount++;
+            }
+
+            saveData();
+            renderCampaigns();
+            alert(gateUrl
+                ? `${processedCount} SMS personnalisés envoyés vers la passerelle SMSGate.`
+                : `${processedCount} messages personnalisés préparés et enregistrés dans l'historique (configure l'URL SMSGate dans 'Messages Types' pour l'envoi automatique).`);
+        }
+
+        function updateCampaignSearch(eventId, val) {
+            campaignSearches[eventId] = val;
+            let queueContainer = document.getElementById(`queue_container_${eventId}`);
+            if(!queueContainer) { renderCampaigns(); return; }
+
+            const { queueList, filtered } = getFilteredSortedQueue(eventId);
             let queueHtml = '';
-            filteredQueue.forEach((item) => {
+            filtered.forEach((item) => {
                 let realIndex = queueList.indexOf(item);
                 queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
             });
@@ -1156,7 +1274,7 @@ SMS à corriger : ${rawMessage}`;
             let campEntries = Object.entries(campaigns).map(([id, camp]) => {
                 let isPast = false;
                 let evTimestamp = camp.timestamp || 0;
-                
+
                 if(evTimestamp > 0 && evTimestamp < now) {
                     isPast = true;
                 } else if(camp.rawDate) {
@@ -1195,35 +1313,11 @@ SMS à corriger : ${rawMessage}`;
                 let isExpanded = !!expandedCampaigns[eventId];
                 let currentFilter = activeCampaignFilters[eventId] || 'all';
                 let currentSort = activeCampaignSorts[eventId] || 'name';
-                let currentSearch = (campaignSearches[eventId] || '').toLowerCase();
 
-                let filteredQueue = queueList.filter(item => {
-                    let internalStatus = item.status === 'En attente de réponse' ? 'En attente de réponse' : item.status;
-                    if (currentFilter !== 'all' && internalStatus !== currentFilter) return false;
-                    if (currentSearch) {
-                        let fullName = `${item.name} ${item.lastname || ''} ${item.company || ''} ${item.city || ''} ${item.phone}`.toLowerCase();
-                        if (!fullName.includes(currentSearch)) return false;
-                    }
-                    return true;
-                });
-
-                filteredQueue.sort((a, b) => {
-                    if (currentSort === 'name') {
-                        let nameA = (a.name || '').toLowerCase();
-                        let nameB = (b.name || '').toLowerCase();
-                        if (nameA !== nameB) return nameA.localeCompare(nameB);
-                        return (a.lastname || '').toLowerCase().localeCompare((b.lastname || '').toLowerCase());
-                    } else if (currentSort === 'status') {
-                        return (a.status || '').localeCompare(b.status || '');
-                    } else if (currentSort === 'sent') {
-                        return (b.lastSentTimestamp || 0) - (a.lastSentTimestamp || 0);
-                    }
-                    return 0;
-                });
-
+                const { filtered } = getFilteredSortedQueue(eventId);
                 let queueHtml = '';
                 if(isExpanded) {
-                    filteredQueue.forEach((item) => {
+                    filtered.forEach((item) => {
                         let realIndex = queueList.indexOf(item);
                         queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
                     });
@@ -1252,13 +1346,22 @@ SMS à corriger : ${rawMessage}`;
                         ${isExpanded ? `
                             <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
                                 <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
-                                    <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages SMS :</label>
-                                    <input type="text" id="camp_name_${eventId}" value="${camp.name}" placeholder="Nom pour SMS" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
+                                    <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
+                                    <input type="text" id="camp_name_${eventId}" value="${camp.name}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
                                     <div style="display:flex; gap:10px; margin-bottom:6px;">
                                         <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${camp.date}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                                         <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${camp.location || ''}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                                     </div>
-                                    <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications SMS</button>
+                                    <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
+                                </div>
+
+                                <div style="background:#edf2f7; padding:10px; border-radius:8px; margin-bottom:12px;">
+                                    <div style="font-size:0.78rem; font-weight:bold; margin-bottom:6px;">📤 Envoi groupé (${filtered.length} ciblés) :</div>
+                                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                        <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--purple);">📡 SMSGate (personnalisé)</button>
+                                        <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.75rem;">📲 SMS groupé</button>
+                                        <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.75rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
+                                    </div>
                                 </div>
 
                                 <div style="margin-bottom: 12px;">
@@ -1267,7 +1370,7 @@ SMS à corriger : ${rawMessage}`;
 
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
                                     <div style="display:flex; gap:10px;">
-                                        <button onclick="openAddMilitantsToCampaign('${eventId}')" class="btn-secondary" style="font-size:0.75rem; padding:6px 10px; background:var(--info);">➕ Ajouter des militants</button>
+                                        <button onclick="openAddMilitantsToCampaign('${eventId}')" class="btn-secondary" style="font-size:0.75rem; padding:6px 10px; background:var(--info); width:auto;">➕ Ajouter des militants</button>
                                         <button onclick="deleteCampaign('${eventId}')" class="delete-btn" style="font-size:0.75rem;">Supprimer campagne</button>
                                     </div>
                                     <div style="display:flex; align-items:center; gap:5px;">
@@ -1323,7 +1426,7 @@ SMS à corriger : ${rawMessage}`;
             renderCampaigns();
         }
 
-        function markAsSent(eventId, index) {
+        function markAsSent(eventId, index, channel = 'SMS') {
             const now = new Date();
             const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             const item = campaigns[eventId].queue[index];
@@ -1331,7 +1434,7 @@ SMS à corriger : ${rawMessage}`;
             item.sentAt = dateStr;
             item.lastSentTimestamp = now.getTime();
             if(!item.history) item.history = [];
-            item.history.push({ date: dateStr, message: item.message || "" });
+            item.history.push({ date: `${dateStr} [${channel}]`, message: item.message || "" });
 
             if(item.status === 'À contacter') item.status = 'En attente de réponse';
             saveData();
@@ -1383,7 +1486,7 @@ SMS à corriger : ${rawMessage}`;
                 }
 
                 let totalYes = 0, totalMaybe = 0, totalNo = 0, totalWaiting = 0, totalContact = 0, totalOverall = 0, html = '';
-                
+
                 Object.values(campaigns).forEach(camp => {
                     if (!isCampInPeriod(camp)) return;
                     if (targetDateFormatted && !camp.date.includes(targetDateFormatted)) return;
@@ -1403,7 +1506,7 @@ SMS à corriger : ${rawMessage}`;
 
                             let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
                             let historyCount = (item.history || []).length || (item.sentAt ? 1 : 0);
-                            rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} SMS (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
+                            rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} envoi(s) (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
                         });
                     }
 
@@ -1413,26 +1516,19 @@ SMS à corriger : ${rawMessage}`;
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
                         <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">📅 Date : ${camp.date} — ${camp.originalName || camp.name}</h3>
                         <div style="margin-bottom:8px; font-size:0.85rem; color:var(--gray);"><strong>Total : ${cTotal}</strong> (Oui: ${cYes}, Peut-être: ${cMaybe}, Non: ${cNo}, En attente: ${cWaiting}, À contacter: ${cContact})</div>
-                        <div style="margin-bottom:8px;">
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${cYes}</span> 
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${cMaybe}</span> 
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${cNo}</span>
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${cWaiting}</span>
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${cContact}</span>
-                        </div>
-                        <table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Militant</th><th style="padding:4px;">Tél</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique SMS</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:8px; text-align:center; color:var(--gray); font-style:italic;">Aucun militant pour ce filtre de statut.</td></tr>'}</tbody></table>
+                        <table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Militant</th><th style="padding:4px;">Tél</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:8px; text-align:center; color:var(--gray); font-style:italic;">Aucun militant pour ce filtre de statut.</td></tr>'}</tbody></table>
                     </div>`;
                 });
 
                 let filterActiveTag = globalStatStatusFilter !== 'all' ? ` <button onclick="setGlobalStatStatusFilter('all')" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.75rem; background:var(--gray);">Annuler le filtre (${globalStatStatusFilter}) ✕</button>` : '';
 
                 globalContainer.innerHTML = `
-                    <div style="margin-bottom:8px; font-weight:bold; color:var(--primary-dark);">📊 Bilan Global (période sélectionnée) : sur ${totalOverall} personnes enregistrées, ${totalYes} ont dit oui, ${totalNo} ont dit non, ${totalMaybe} hésitent, ${totalWaiting} sont en attente, et ${totalContact} restent à contacter.${filterActiveTag}</div>
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:${globalStatStatusFilter==='Participe'?'#b2f5ea':'#e6fffa'}; color:#00796b;">✅ Oui : ${totalYes}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:${globalStatStatusFilter==='Peut-être'?'#e9d8fd':'#f3e8ff'}; color:#805ad5;">🤔 Peut-être : ${totalMaybe}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:${globalStatStatusFilter==='Refus'?'#fed7d7':'#ffebee'}; color:#c62828;">❌ Non : ${totalNo}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:${globalStatStatusFilter==='En attente de réponse'?'#fefcbf':'#fff9c4'}; color:#fbc02d;">⏳ En attente : ${totalWaiting}</span>
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:${globalStatStatusFilter==='À contacter'?'#cbd5e0':'#edf2f7'}; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
+                    <div style="margin-bottom:8px; font-weight:bold; color:var(--primary-dark);">📊 Bilan Global : ${totalOverall} enregistrés (${totalYes} Oui, ${totalNo} Non, ${totalMaybe} Peut-être, ${totalWaiting} En attente, ${totalContact} À contacter).${filterActiveTag}</div>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${totalYes}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${totalMaybe}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${totalNo}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${totalWaiting}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
                 `;
                 detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucune donnée pour cette période/filtre.</p>';
             }
@@ -1468,7 +1564,7 @@ SMS à corriger : ${rawMessage}`;
 
                             let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
                             let historyCount = (item.history || []).length || (item.sentAt ? 1 : 0);
-                            rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} SMS (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
+                            rows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;"><td style="padding: 6px;">${item.lastname ? item.name + ' ' + item.lastname : item.name}</td><td style="padding: 6px;">${item.phone}</td><td style="padding: 6px;"><span class="tag ${badgeClass}">${st}</span></td><td style="padding: 6px; color:var(--gray);">${historyCount} envoi(s) (dernier : ${item.sentAt || 'Jamais'})</td></tr>`;
                         });
                     }
 
@@ -1478,33 +1574,24 @@ SMS à corriger : ${rawMessage}`;
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
                         <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">📍 Action : ${camp.originalName || camp.name} <span style="font-weight:normal; font-size:0.8rem; color:var(--gray);">(${camp.date})</span></h3>
                         <div style="margin-bottom:8px; font-size:0.85rem; color:var(--gray);"><strong>Total : ${cTotal}</strong> (Oui: ${cYes}, Peut-être: ${cMaybe}, Non: ${cNo}, En attente: ${cWaiting}, À contacter: ${cContact})</div>
-                        <div style="margin-bottom:8px;">
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${cYes}</span> 
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${cMaybe}</span> 
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${cNo}</span>
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${cWaiting}</span>
-                            <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${cContact}</span>
-                        </div>
-                        <table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Militant</th><th style="padding:4px;">Tél</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique SMS</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:8px; text-align:center; color:var(--gray); font-style:italic;">Aucun militant pour ce filtre de statut.</td></tr>'}</tbody></table>
+                        <table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Militant</th><th style="padding:4px;">Tél</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="padding:8px; text-align:center; color:var(--gray); font-style:italic;">Aucun militant pour ce filtre de statut.</td></tr>'}</tbody></table>
                     </div>`;
                 }
 
-                let filterActiveTag = globalStatStatusFilter !== 'all' ? ` <button onclick="setGlobalStatStatusFilter('all')" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.75rem; background:var(--gray);">Annuler le filtre (${globalStatStatusFilter}) ✕</button>` : '';
-
                 globalContainer.innerHTML = `
-                    <div style="margin-bottom:8px; font-weight:bold; color:var(--primary-dark);">📊 Bilan Global (période sélectionnée) : sur ${totalOverall} personnes enregistrées, ${totalYes} ont dit oui, ${totalNo} ont dit non, ${totalMaybe} hésitent, ${totalWaiting} sont en attente, et ${totalContact} restent à contacter.${filterActiveTag}</div>
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:${globalStatStatusFilter==='Participe'?'#b2f5ea':'#e6fffa'}; color:#00796b;">✅ Oui : ${totalYes}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:${globalStatStatusFilter==='Peut-être'?'#e9d8fd':'#f3e8ff'}; color:#805ad5;">🤔 Peut-être : ${totalMaybe}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:${globalStatStatusFilter==='Refus'?'#fed7d7':'#ffebee'}; color:#c62828;">❌ Non : ${totalNo}</span> 
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:${globalStatStatusFilter==='En attente de réponse'?'#fefcbf':'#fff9c4'}; color:#fbc02d;">⏳ En attente de réponse : ${totalWaiting}</span>
-                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:${globalStatStatusFilter==='À contacter'?'#cbd5e0':'#edf2f7'}; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
+                    <div style="margin-bottom:8px; font-weight:bold; color:var(--primary-dark);">📊 Bilan Global : ${totalOverall} enregistrés (${totalYes} Oui, ${totalNo} Non, ${totalMaybe} Peut-être, ${totalWaiting} En attente, ${totalContact} À contacter).</div>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${totalYes}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${totalMaybe}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${totalNo}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${totalWaiting}</span>
+                    <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${totalContact}</span>
                 `;
                 detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucune donnée.</p>';
             }
 
             else if (currentStatTab === 'militant') {
                 filterLabel.innerText = "Filtrer par militant :";
-                
+
                 let sortedMilitantsForSelect = [...militants].sort((a, b) => {
                     let nameA = (a.name || "").toLowerCase();
                     let nameB = (b.name || "").toLowerCase();
@@ -1547,7 +1634,7 @@ SMS à corriger : ${rawMessage}`;
                                     else if (st === 'À contacter') mContact++;
 
                                     let badgeClass = st === 'Participe' ? 'bg-success' : (st === 'Refus' ? 'bg-danger' : (st === 'Peut-être' ? 'bg-purple' : (st === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
-                                    
+
                                     let historyDetails = "";
                                     let hList = item.history || [];
                                     if(hList.length > 0) {
@@ -1563,7 +1650,7 @@ SMS à corriger : ${rawMessage}`;
                                     historyRows += `<tr style="border-bottom: 1px solid #edf2f7; font-size:0.85rem;">
                                         <td style="padding:6px;"><strong>${camp.originalName || camp.name}</strong><br><span style="color:var(--gray); font-size:0.75rem;">${camp.date}</span></td>
                                         <td style="padding:6px;"><span class="tag ${badgeClass}">${st}</span></td>
-                                        <td style="padding:6px;"><strong>${smsCount} SMS</strong>${historyDetails}</td>
+                                        <td style="padding:6px;"><strong>${smsCount} envoi(s)</strong>${historyDetails}</td>
                                     </tr>`;
                                 }
                             });
@@ -1575,128 +1662,55 @@ SMS à corriger : ${rawMessage}`;
                     let mDisplayName = m.lastname ? `${m.name} ${m.lastname}` : m.name;
                     let compBadge = m.company ? ` <span class="tag bg-info">${m.company}</span>` : '';
                     let cityStr = m.city ? ` (${m.city})` : '';
+                    let emailStr = m.email ? ` • ${m.email}` : '';
 
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
-                        <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">👤 ${mDisplayName}${compBadge}${cityStr} <span style="font-weight:normal; font-size:0.8rem; color:var(--gray);">(${m.phone})</span></h3>
+                        <h3 style="margin-top:0; color:var(--primary-dark); font-size:1rem;">👤 ${mDisplayName}${compBadge}${cityStr} <span style="font-weight:normal; font-size:0.8rem; color:var(--gray);">(${m.phone}${emailStr})</span></h3>
                         <div style="margin-bottom:8px;">
                             <span class="stats-badge">📌 Actions : ${mParticipations}</span>
-                            <span class="stats-badge" style="background:#ebf8ff; color:#2b6cb0;">📤 Total SMS envoyés : ${totalSmsSentForMilitant}</span>
+                            <span class="stats-badge" style="background:#ebf8ff; color:#2b6cb0;">📤 Total envois : ${totalSmsSentForMilitant}</span>
                             <span class="stats-badge" onclick="setGlobalStatStatusFilter('Participe')" style="background:#e6fffa; color:#00796b;">✅ Oui : ${mYes}</span>
                             <span class="stats-badge" onclick="setGlobalStatStatusFilter('Peut-être')" style="background:#f3e8ff; color:#805ad5;">🤔 Peut-être : ${mMaybe}</span>
                             <span class="stats-badge" onclick="setGlobalStatStatusFilter('Refus')" style="background:#ffebee; color:#c62828;">❌ Non : ${mNo}</span>
                             <span class="stats-badge" onclick="setGlobalStatStatusFilter('En attente de réponse')" style="background:#fff9c4; color:#fbc02d;">⏳ En attente : ${mWaiting}</span>
                             <span class="stats-badge" onclick="setGlobalStatStatusFilter('À contacter')" style="background:#edf2f7; color:#4a5568;">🔄 À contacter : ${mContact}</span>
                         </div>
-                        ${historyRows ? `<table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Action / Date</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique & Détails SMS</th></tr></thead><tbody>${historyRows}</tbody></table>` : '<p style="font-size:0.8rem; color:var(--gray); font-style:italic;">Aucune campagne enregistrée pour ce filtre.</p>'}
+                        ${historyRows ? `<table style="width:100%; border-collapse: collapse; text-align: left;"><thead><tr style="background:#f7fafc; font-size:0.75rem; color:var(--gray);"><th style="padding:4px;">Action / Date</th><th style="padding:4px;">Statut</th><th style="padding:4px;">Historique & Détails</th></tr></thead><tbody>${historyRows}</tbody></table>` : '<p style="font-size:0.8rem; color:var(--gray); font-style:italic;">Aucune campagne enregistrée pour ce filtre.</p>'}
                     </div>`;
                 });
 
-                let filterActiveTag = globalStatStatusFilter !== 'all' ? ` <button onclick="setGlobalStatStatusFilter('all')" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.75rem; background:var(--gray);">Annuler le filtre (${globalStatStatusFilter}) ✕</button>` : '';
-
-                globalContainer.innerHTML = `<div style="margin-bottom:5px;"><strong>Carnet :</strong>${filterActiveTag}</div><span class="stats-badge" style="background:#edf2f7; color:#2d3748;">👥 Total Militants : ${militants.length} (triés par prénom)</span>`;
+                globalContainer.innerHTML = `<div style="margin-bottom:5px;"><strong>Carnet :</strong></div><span class="stats-badge" style="background:#edf2f7; color:#2d3748;">👥 Total Militants : ${militants.length} (triés par prénom)</span>`;
                 detailedContainer.innerHTML = html || '<p style="font-size:0.85rem; color:var(--gray);">Aucun militant sélectionné.</p>';
             }
         }
 
         function exportCurrentStatsCSV() {
             let csvContent = "data:text/csv;charset=utf-8,";
-            let periodStart = document.getElementById('stat-period-start')?.value || '';
-            let periodEnd = document.getElementById('stat-period-end')?.value || '';
-            let pStartTime = periodStart ? new Date(periodStart).setHours(0,0,0,0) : null;
-            let pEndTime = periodEnd ? new Date(periodEnd).setHours(23,59,59,999) : null;
+            csvContent += "NomMilitant,Tag,Ville,Telephone,Email,Action,DateAction,StatutMilitant,NombreEnvois,DernierContact\r\n";
 
-            function isCampInPeriod(camp) {
-                if(!pStartTime && !pEndTime) return true;
-                let cTime = camp.timestamp || 0;
-                if(camp.rawDate) {
-                    let parts = camp.rawDate.split('/');
-                    if(parts.length === 3) cTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
-                }
-                if(pStartTime && cTime < pStartTime) return false;
-                if(pEndTime && cTime > pEndTime) return false;
-                return true;
-            }
-            
-            if (currentStatTab === 'date' || currentStatTab === 'action') {
-                csvContent += "Action,DateAction,Lieu,NomMilitant,Telephone,StatutMilitant,NombreSMS,DernierContactSMS\r\n";
-                Object.values(campaigns).forEach(camp => {
-                    if (!isCampInPeriod(camp)) return;
-                    if (camp.queue) {
-                        camp.queue.forEach(item => {
-                            let st = item.status;
-                            if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
-                            let fullName = item.lastname ? `${item.name} ${item.lastname}` : item.name;
-                            let smsCount = (item.history || []).length || (item.sentAt ? 1 : 0);
-                            let row = [
-                                `"${(camp.originalName || camp.name).replace(/"/g, '""')}"`,
-                                `"${camp.date}"`,
-                                `"${(camp.location || '').replace(/"/g, '""')}"`,
-                                `"${fullName.replace(/"/g, '""')}"`,
-                                `"${item.phone}"`,
-                                `"${st}"`,
-                                `${smsCount}`,
-                                `"${item.sentAt || 'Jamais'}"`
-                            ];
-                            csvContent += row.join(",") + "\r\n";
-                        });
-                    }
-                });
-            } else if (currentStatTab === 'militant') {
-                csvContent += "NomMilitant,Entreprise,Ville,Telephone,Action,DateAction,StatutMilitant,NombreSMS,DernierContactSMS\r\n";
-                let sortedMilitantsForCSV = [...militants].sort((a, b) => {
-                    let nameA = (a.name || "").toLowerCase();
-                    let nameB = (b.name || "").toLowerCase();
-                    if (nameA !== nameB) return nameA.localeCompare(nameB);
-                    return (a.lastname || "").toLowerCase().localeCompare((b.lastname || "").toLowerCase());
-                });
-
-                sortedMilitantsForCSV.forEach(m => {
-                    let mPhoneClean = cleanPhone(m.phone);
-                    let mName = m.lastname ? `${m.name} ${m.lastname}` : m.name;
-                    let foundAny = false;
-
-                    Object.values(campaigns).forEach(camp => {
-                        if (!isCampInPeriod(camp)) return;
-                        if (camp.queue) {
-                            camp.queue.forEach(item => {
-                                if (cleanPhone(item.phone) === mPhoneClean) {
-                                    let st = item.status;
-                                    if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
-                                    foundAny = true;
-                                    let smsCount = (item.history || []).length || (item.sentAt ? 1 : 0);
-                                    let row = [
-                                        `"${mName.replace(/"/g, '""')}"`,
-                                        `"${(m.company || '').replace(/"/g, '""')}"`,
-                                        `"${(m.city || '').replace(/"/g, '""')}"`,
-                                        `"${m.phone}"`,
-                                        `"${(camp.originalName || camp.name).replace(/"/g, '""')}"`,
-                                        `"${camp.date}"`,
-                                        `"${st}"`,
-                                        `${smsCount}`,
-                                        `"${item.sentAt || 'Jamais'}"`
-                                    ];
-                                    csvContent += row.join(",") + "\r\n";
-                                }
-                            });
-                        }
-                    });
-
-                    if (!foundAny && globalStatStatusFilter === 'all') {
+            Object.values(campaigns).forEach(camp => {
+                if (camp.queue) {
+                    camp.queue.forEach(item => {
+                        let st = item.status;
+                        if (globalStatStatusFilter !== 'all' && st !== globalStatStatusFilter) return;
+                        let fullName = item.lastname ? `${item.name} ${item.lastname}` : item.name;
+                        let smsCount = (item.history || []).length || (item.sentAt ? 1 : 0);
                         let row = [
-                            `"${mName.replace(/"/g, '""')}"`,
-                            `"${(m.company || '').replace(/"/g, '""')}"`,
-                            `"${(m.city || '').replace(/"/g, '""')}"`,
-                            `"${m.phone}"`,
-                            `"Aucune"`,
-                            `"Aucune"`,
-                            `"N/A"`,
-                            `0`,
-                            `"N/A"`
+                            `"${fullName.replace(/"/g, '""')}"`,
+                            `"${(item.company || '').replace(/"/g, '""')}"`,
+                            `"${(item.city || '').replace(/"/g, '""')}"`,
+                            `"${item.phone}"`,
+                            `"${item.email || ''}"`,
+                            `"${(camp.originalName || camp.name).replace(/"/g, '""')}"`,
+                            `"${camp.date}"`,
+                            `"${st}"`,
+                            `${smsCount}`,
+                            `"${item.sentAt || 'Jamais'}"`
                         ];
                         csvContent += row.join(",") + "\r\n";
-                    }
-                });
-            }
+                    });
+                }
+            });
 
             let encodedUri = encodeURI(csvContent);
             let link = document.createElement("a");
@@ -1723,6 +1737,7 @@ SMS à corriger : ${rawMessage}`;
             const lastname = document.getElementById('m-lastname').value.trim();
             const company = document.getElementById('m-company').value.trim();
             const city = document.getElementById('m-city').value.trim();
+            const email = document.getElementById('m-email').value.trim();
             let phone = cleanPhone(document.getElementById('m-phone').value);
 
             if(!name || !phone) { alert("Prénom et numéro obligatoires !"); return; }
@@ -1733,20 +1748,22 @@ SMS à corriger : ${rawMessage}`;
                 return;
             }
 
-            militants.push({ 
-                name: name || "", 
-                lastname: lastname || "", 
-                company: company || "", 
-                city: city || "", 
-                phone: phone || "" 
-            }); 
+            militants.push({
+                name: name || "",
+                lastname: lastname || "",
+                company: company || "",
+                city: city || "",
+                phone: phone || "",
+                email: email || ""
+            });
             sortMilitants();
-            document.getElementById('m-name').value=''; 
-            document.getElementById('m-lastname').value=''; 
-            document.getElementById('m-company').value=''; 
-            document.getElementById('m-city').value=''; 
-            document.getElementById('m-phone').value=''; 
-            saveData(); 
+            document.getElementById('m-name').value='';
+            document.getElementById('m-lastname').value='';
+            document.getElementById('m-company').value='';
+            document.getElementById('m-city').value='';
+            document.getElementById('m-phone').value='';
+            document.getElementById('m-email').value='';
+            saveData();
             renderMilitants();
         }
 
@@ -1756,27 +1773,61 @@ SMS à corriger : ${rawMessage}`;
             if (newName === null) return;
             const newLastname = prompt("Nom :", m.lastname || "");
             if (newLastname === null) return;
-            const newCompany = prompt("Tag / Entreprise :", m.company || "");
+            const newCompany = prompt("Tag / Groupe :", m.company || "");
             if (newCompany === null) return;
             const newCity = prompt("Ville :", m.city || "");
             if (newCity === null) return;
             const newPhone = prompt("Téléphone :", m.phone || "");
             if (newPhone === null) return;
+            const newEmail = prompt("Email :", m.email || "");
+            if (newEmail === null) return;
 
             militants[index] = {
                 name: newName.trim(),
                 lastname: newLastname.trim(),
                 company: newCompany.trim(),
                 city: newCity.trim(),
-                phone: cleanPhone(newPhone)
+                phone: cleanPhone(newPhone),
+                email: newEmail.trim()
             };
             sortMilitants();
             saveData();
             renderMilitants();
         }
 
+        function triggerContactsSync() {
+            db.ref('googleContactsSync').once('value', (snap) => {
+                const synced = snap.val();
+                if (!synced) {
+                    alert("Aucune synchronisation récente trouvée dans Firebase ('googleContactsSync'). Tu peux importer un CSV ci-dessous ou configurer le script GitHub Action 'sync-contacts.js'.");
+                    return;
+                }
+                const list = Array.isArray(synced) ? synced : Object.values(synced);
+                let added = 0;
+                list.forEach(c => {
+                    const p = cleanPhone(c.phone);
+                    if (!p) return;
+                    if (!militants.some(m => cleanPhone(m.phone) === p)) {
+                        militants.push({
+                            name: c.name || "",
+                            lastname: c.lastname || "",
+                            company: c.company || "",
+                            city: c.city || "",
+                            phone: p,
+                            email: c.email || ""
+                        });
+                        added++;
+                    }
+                });
+                sortMilitants();
+                saveData();
+                renderMilitants();
+                alert(`Synchronisation terminée : ${added} nouveau(x) contact(s) ajouté(s).`);
+            });
+        }
+
         function renderMilitants() {
-            const mContainer = document.getElementById('militants-ul'); 
+            const mContainer = document.getElementById('militants-ul');
             const searchInput = document.getElementById('militant-search');
             if(!mContainer) return;
 
@@ -1784,7 +1835,7 @@ SMS à corriger : ${rawMessage}`;
             mContainer.innerHTML = '';
 
             let filtered = militants.filter(m => {
-                let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone}`.toLowerCase();
+                let fullName = `${m.name} ${m.lastname || ''} ${m.company || ''} ${m.city || ''} ${m.phone} ${m.email || ''}`.toLowerCase();
                 return fullName.includes(filter);
             });
 
@@ -1792,16 +1843,17 @@ SMS à corriger : ${rawMessage}`;
                 let realIndex = militants.indexOf(m);
                 let compBadge = m.company ? ` <span class="tag bg-info">${m.company}</span>` : '';
                 let cityStr = m.city ? ` (${m.city})` : '';
-                
+                let emailStr = m.email ? ` • ${m.email}` : '';
+
                 mContainer.innerHTML += `
                     <li class="list-group-item">
                         <div>
-                            <strong>${m.lastname ? m.name + ' ' + m.lastname : m.name}</strong>${compBadge}${cityStr} 
-                            <span style="color:var(--gray);">(${m.phone})</span>
+                            <strong>${m.lastname ? m.name + ' ' + m.lastname : m.name}</strong>${compBadge}${cityStr}
+                            <span style="color:var(--gray);">(${m.phone}${emailStr})</span>
                         </div>
                         <div style="display:flex; gap:5px;">
-                            <button class="edit-btn" onclick="editMilitant(${realIndex})">✏️ Modifier</button>
-                            <button class="delete-btn" onclick="deleteMilitant(${realIndex})">Supprimer</button>
+                            <button class="edit-btn" onclick="editMilitant(${realIndex})">✏️</button>
+                            <button class="delete-btn" onclick="deleteMilitant(${realIndex})">❌</button>
                         </div>
                     </li>`;
             });
@@ -1834,7 +1886,7 @@ SMS à corriger : ${rawMessage}`;
 
         function processCSVImport() {
             const fileInput = document.getElementById('csv-file');
-            const file = fileInput.files[0]; 
+            const file = fileInput.files[0];
             if (!file) {
                 alert("Veuillez d'abord sélectionner un fichier CSV !");
                 return;
@@ -1854,6 +1906,7 @@ SMS à corriger : ${rawMessage}`;
                 let lnIdx = headers.indexOf('Last Name');
                 let orgIdx = headers.indexOf('Organization Name');
                 let cityIdx = headers.indexOf('Address 1 - City');
+                let emailIdx = headers.indexOf('E-mail 1 - Value');
 
                 for (let i = 1; i < lines.length; i++) {
                     let line = lines[i].trim();
@@ -1864,6 +1917,7 @@ SMS à corriger : ${rawMessage}`;
                     let lastname = lnIdx !== -1 ? cols[lnIdx] : (cols[1] || "");
                     let company = orgIdx !== -1 ? cols[orgIdx] : (cols[2] || "");
                     let city = cityIdx !== -1 ? cols[cityIdx] : (cols[3] || "");
+                    let email = emailIdx !== -1 ? cols[emailIdx] : "";
 
                     if(!name || name.toLowerCase().includes('name')) continue;
 
@@ -1890,12 +1944,13 @@ SMS à corriger : ${rawMessage}`;
 
                     let exists = militants.some(m => cleanPhone(m.phone) === phone);
                     if (!exists) {
-                        militants.push({ 
-                            name: name || "", 
-                            lastname: lastname || "", 
-                            company: company || "", 
-                            city: city || "", 
-                            phone: phone || "" 
+                        militants.push({
+                            name: name || "",
+                            lastname: lastname || "",
+                            company: company || "",
+                            city: city || "",
+                            phone: phone || "",
+                            email: email || ""
                         });
                         addedCount++;
                     } else {
@@ -1904,8 +1959,8 @@ SMS à corriger : ${rawMessage}`;
                 }
 
                 sortMilitants();
-                saveData(); 
-                renderMilitants(); 
+                saveData();
+                renderMilitants();
                 alert(`Import terminé !\n- Ajoutés : ${addedCount}\n- Doublons ignorés : ${dupCount}\n- Sans téléphone rejetés : ${noPhoneCount}`);
                 fileInput.value = '';
             };
