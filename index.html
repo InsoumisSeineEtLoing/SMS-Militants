@@ -6,10 +6,10 @@
     <title>SMS Militants - Coordination & Statistiques</title>
 
     <!-- Favicon et Icônes tactiles renforcées pour mobile -->
-    <link rel="icon" type="image/png" href="app-icon.png">
-    <link rel="apple-touch-icon" href="app-icon.png">
-    <link rel="apple-touch-icon-precomposed" href="app-icon.png">
-    <meta name="msapplication-TileImage" content="app-icon.png">
+    <link id="favicon-link" rel="icon" type="image/png" href="app-icon.png">
+    <link id="apple-icon-link" rel="apple-touch-icon" href="app-icon.png">
+    <link id="apple-icon-precomposed-link" rel="apple-touch-icon-precomposed" href="app-icon.png">
+    <meta id="ms-tile-meta" name="msapplication-TileImage" content="app-icon.png">
 
     <!-- Manifeste PWA -->
     <link rel="manifest" href="data:application/manifest+json;charset=utf-8,{
@@ -653,8 +653,9 @@
                         })
                     });
 
-                    if (res.status === 404) {
-                        lastError = new Error(`Modèle ${model} indisponible (404)`);
+                    if (res.status === 404 || res.status === 429 || res.status === 503 || res.status === 500) {
+                        const errBody = await res.text().catch(() => '');
+                        lastError = new Error(`Modèle ${model} indisponible (${res.status}) ${errBody}`);
                         continue;
                     }
                     if (!res.ok) {
@@ -667,7 +668,8 @@
                     if (text) return text;
                 } catch (err) {
                     lastError = err;
-                    if (!String(err.message).includes('404')) {
+                    const msg = String(err.message || '');
+                    if (!msg.includes('404') && !msg.includes('429') && !msg.includes('503') && !msg.includes('500')) {
                         throw err;
                     }
                 }
@@ -2153,7 +2155,37 @@ Contexte complet : ${JSON.stringify(contextInfo)}`;
             }
         }
 
+        function ensureFaviconAndTouchIcons() {
+            const fallbackIcon = createFallbackAppIconDataUrl(192);
+            const testImg = new Image();
+            testImg.onload = () => {
+                // app-icon.png is available; keep it while ensuring sizes are valid
+                const fav = document.getElementById('favicon-link');
+                const apple = document.getElementById('apple-icon-link');
+                const prep = document.getElementById('apple-icon-precomposed-link');
+                if (fav && !fav.getAttribute('href')) fav.href = 'app-icon.png';
+                if (apple && !apple.getAttribute('href')) apple.href = 'app-icon.png';
+                if (prep && !prep.getAttribute('href')) prep.href = 'app-icon.png';
+            };
+            testImg.onerror = () => {
+                // Fallback when app-icon.png is missing in repo root
+                const fav = document.getElementById('favicon-link');
+                const apple = document.getElementById('apple-icon-link');
+                const prep = document.getElementById('apple-icon-precomposed-link');
+                const ms = document.getElementById('ms-tile-meta');
+                if (fav) fav.href = fallbackIcon;
+                if (apple) apple.href = fallbackIcon;
+                if (prep) prep.href = fallbackIcon;
+                if (ms) ms.content = fallbackIcon;
+                document.querySelectorAll('img[src="app-icon.png"]').forEach(img => {
+                    img.src = fallbackIcon;
+                });
+            };
+            testImg.src = 'app-icon.png?v=' + Date.now();
+        }
+
         window.addEventListener('load', () => {
+            ensureFaviconAndTouchIcons();
             setupReliableManifest();
             updateInstallButtonsVisibility();
             if ('serviceWorker' in navigator) {
