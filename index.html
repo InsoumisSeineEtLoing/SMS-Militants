@@ -493,20 +493,20 @@
                 <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{prenom}</strong>, <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong>, <strong>{lien}</strong> (lien Action Populaire)</p>
 
                 <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 15px;">
-                    <label style="font-size:0.85rem;">Ajouter une catégorie :</label>
-                    <input type="text" id="new-cat-label" placeholder="Ex: Rappel Jour-même ou Message groupe" style="margin-bottom:8px;">
+                    <label style="font-size:0.85rem;">Ajouter un type de message :</label>
+                    <input type="text" id="new-cat-label" placeholder="Ex: 1e invitation, Relance 1, Rappel la veille..." style="margin-bottom:8px;">
                     <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:normal; margin-bottom:10px; cursor:pointer;">
                         <input type="checkbox" id="new-cat-is-group" style="width:auto; margin:0;">
-                        <span>Catégorie <strong>Message type groupe</strong> (sans prénom pour l'envoi SMS groupé)</span>
+                        <span>Type <strong>Message groupe</strong> (sans prénom pour l'envoi SMS groupé)</span>
                     </label>
-                    <button onclick="addNewCategory()" class="btn-secondary" style="padding: 8px;">Créer la catégorie</button>
+                    <button onclick="addNewCategory()" class="btn-secondary" style="padding: 8px;">Créer le type de message</button>
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label>Sélectionner la catégorie :</label>
+                    <label>Sélectionner le type de message :</label>
                     <select id="template-cat" style="background:#fff;"></select>
-                    <input type="text" id="new-template" placeholder="Ex: Salut {prenom}, rdv pour {action} le {date} : {lien}" style="margin-bottom:10px;">
-                    <button onclick="addTemplate()" class="btn-secondary" style="padding: 8px;">Ajouter le message</button>
+                    <input type="text" id="new-template" placeholder="Ex: Salut {prenom} ! Dispo pour {action} le {date} : {lien}" style="margin-bottom:10px;">
+                    <button onclick="addTemplate()" class="btn-secondary" style="padding: 8px;">Ajouter le modèle</button>
                 </div>
 
                 <div style="background: #fffaf0; padding: 12px; border-radius: 8px; border: 1px solid #feebc8; margin-bottom: 15px;">
@@ -675,7 +675,9 @@
 
         function extractActionPopulaireLink(evOrCamp) {
             if (!evOrCamp) return "";
-            if (evOrCamp.actionPopulaireLink) return String(evOrCamp.actionPopulaireLink).trim();
+            if (evOrCamp.actionPopulaireLink) {
+                return String(evOrCamp.actionPopulaireLink).replace(/\s+/g, '').trim();
+            }
             const blob = [
                 evOrCamp.summary || "",
                 evOrCamp.name || "",
@@ -683,10 +685,17 @@
                 evOrCamp.description || "",
                 evOrCamp.location || ""
             ].join(" ");
-            const apMatch = blob.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr[^\s<>"')\]]*/i);
-            if (apMatch) return apMatch[0];
+
+            const apStartMatch = blob.match(/https?:\/\/(?:www\.)?actionpopulaire\.fr\/[^\s<>"')\]]*(?:\s+[^\s<>"')\]]+)*/i);
+            if (apStartMatch) {
+                let candidate = apStartMatch[0];
+                candidate = candidate.replace(/\s+/g, '');
+                candidate = candidate.replace(/[.,;!?]+$/, '');
+                return candidate.trim();
+            }
+
             const anyUrlMatch = blob.match(/https?:\/\/[^\s<>"')\]]+/i);
-            return anyUrlMatch ? anyUrlMatch[0] : "";
+            return anyUrlMatch ? anyUrlMatch[0].replace(/[.,;!?]+$/, '').trim() : "";
         }
 
         function ensureSalutPrefix(text, isGroupMode, prenom) {
@@ -716,12 +725,11 @@
 
         function inferMessageIntent(categoryKey, categoryLabel) {
             const hay = `${categoryKey || ''} ${categoryLabel || ''}`.toLowerCase();
-            if (hay.includes('participation') || hay.includes('après') || hay.includes('apres') || hay.includes('bilan') || hay.includes('merci_venue')) {
-                return "Merci court après participation";
-            }
-            if (hay.includes('oui') || hay.includes('confirm') || hay.includes('dispo') || hay.includes('venue')) {
-                return "Merci court pour confirmation de venue";
-            }
+            if (hay.includes('annul')) return "Annonce courte d'annulation";
+            if (hay.includes('maintien')) return "Confirmation courte du maintien";
+            if (hay.includes('visio')) return "Invitation courte en visio";
+            if (hay.includes('accept')) return "Merci court après acceptation";
+            if (hay.includes('refus')) return "Accusé réception court et courtois";
             if (hay.includes('relance') || hay.includes('rappel') || hay.includes('veille') || hay.includes('jour')) {
                 return "Rappel court et direct";
             }
@@ -893,12 +901,17 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         }
 
         let templates = {
-            first: { label: "1er message", isGroup: false, list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] },
+            first: { label: "1e invitation", isGroup: false, list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] },
             reminder1: { label: "Relance 1", isGroup: false, list: ["Salut {prenom} ! Tu viens à {action} le {date} ({lieu}) ? {lien}"] },
             reminder2: { label: "Relance 2", isGroup: false, list: ["Salut {prenom} ! Tu confirmes pour {action} le {date} ({lieu}) ? {lien}"] },
-            rapel: { label: "Rappel Veille", isGroup: false, list: ["Salut {prenom} ! Rappel : {action} le {date} à {lieu}. {lien}"] },
-            jour_meme: { label: "Rappel Jour-même", isGroup: false, list: ["Salut {prenom} ! C'est aujourd'hui {action} à {date} à {lieu}. {lien}"] },
-            groupe_info: { label: "Message type groupe (sans prénom)", isGroup: true, list: ["Salut ! Rdv pour {action} le {date} à {lieu}. {lien}"] }
+            rapel: { label: "Rappel la veille", isGroup: false, list: ["Salut {prenom} ! Rappel demain : {action} le {date} à {lieu}. {lien}"] },
+            jour_meme: { label: "Rappel le jour-même", isGroup: false, list: ["Salut {prenom} ! C'est aujourd'hui {action} à {date} à {lieu}. {lien}"] },
+            ar_acceptation: { label: "Accusé Réception : Acceptation", isGroup: false, list: ["Salut {prenom} ! Bien noté ta venue pour {action} le {date} à {lieu}. {lien}"] },
+            ar_refus: { label: "Accusé Réception : Refus", isGroup: false, list: ["Salut {prenom} ! Bien noté pour {action} le {date}, ce sera pour une prochaine fois."] },
+            maintien_action: { label: "Maintien de l'action", isGroup: false, list: ["Salut {prenom} ! {action} est bien maintenu le {date} à {lieu}. {lien}"] },
+            annulation_action: { label: "Annulation de l'action", isGroup: false, list: ["Salut {prenom} ! {action} prévu le {date} est finalement annulé."] },
+            reunion_visio: { label: "Réunion Visio", isGroup: false, list: ["Salut {prenom} ! Réunion visio pour {action} le {date}. {lien}"] },
+            groupe_info: { label: "Message groupe (sans prénom)", isGroup: true, list: ["Salut ! Rdv pour {action} le {date} à {lieu}. {lien}"] }
         };
         let militants = [];
         let campaigns = {};
@@ -934,6 +947,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         templates = fixed;
                     } else { templates = data; }
                     renderTemplates();
+                    renderCampaigns();
                 }
             });
             db.ref('militants').on('value', (snap) => { if(snap.val()) { militants = snap.val(); sortMilitants(); renderUI(); } });
@@ -941,7 +955,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             db.ref('calendarEvents').on('value', (snap) => {
                 if(snap.val()) {
                     let rawEvents = snap.val();
-                    calendarEvents = rawEvents.map(ev => ({ ...ev }));
+                    calendarEvents = rawEvents.map(ev => ({
+                        ...ev,
+                        actionPopulaireLink: extractActionPopulaireLink(ev)
+                    }));
                     renderCalendarEvents();
                 }
             });
@@ -1018,7 +1035,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function addNewCategory() {
             const label = document.getElementById('new-cat-label').value.trim();
             const isGroup = !!(document.getElementById('new-cat-is-group')?.checked);
-            if(!label) { alert("Saisis un libellé !"); return; }
+            if(!label) { alert("Saisis un nom de type de message !"); return; }
             const key = 'cat_' + Date.now();
             if(!templates || Array.isArray(templates)) templates = {};
             templates[key] = { label: label, isGroup: isGroup, list: [] };
@@ -1026,6 +1043,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             document.getElementById('new-cat-label').value = '';
             if(document.getElementById('new-cat-is-group')) document.getElementById('new-cat-is-group').checked = false;
             renderTemplates();
+            renderCampaigns();
         }
 
         function renderTemplates() {
@@ -1037,7 +1055,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             select.innerHTML = '';
 
             if(!templates || Array.isArray(templates)) templates = {
-                first: { label: "1er message", list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] }
+                first: { label: "1e invitation", isGroup: false, list: ["Salut {prenom} ! Dispo pour {action} le {date} ({lieu}) ? {lien}"] }
             };
 
             for (let cat in templates) {
@@ -1062,13 +1080,13 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                             </div>`;
                     });
                 } else {
-                    container.innerHTML += `<div style="font-size:0.75rem; color:var(--gray); font-style:italic; margin-bottom:5px;">Aucun message.</div>`;
+                    container.innerHTML += `<div style="font-size:0.75rem; color:var(--gray); font-style:italic; margin-bottom:5px;">Aucun modèle enregistré (la génération utilisera une formulation adaptée au type "${catLabel}").</div>`;
                 }
             }
         }
 
         function deleteCategory(cat) {
-            if(confirm("Supprimer cette catégorie ?")) { delete templates[cat]; saveData(); renderTemplates(); }
+            if(confirm("Supprimer ce type de message ?")) { delete templates[cat]; saveData(); renderTemplates(); renderCampaigns(); }
         }
 
         function addTemplate() {
@@ -1086,7 +1104,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function editTemplate(cat, index) {
             let catData = templates[cat];
             let currentText = catData && catData.list ? catData.list[index] : "";
-            const newText = prompt("Modifier le message :", currentText);
+            const newText = prompt("Modifier le modèle :", currentText);
             if (newText !== null && newText.trim() !== "") {
                 if(templates[cat] && templates[cat].list) {
                     templates[cat].list[index] = newText.trim();
@@ -1440,6 +1458,38 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             db.ref(`campaigns/${eventId}/queue/${index}/message`).set(newText);
         }
 
+        function buildDefaultMessageForType(catKey, catLabel, camp, prenom, isGroupCat) {
+            const apLink = extractActionPopulaireLink(camp);
+            const action = camp.name || 'cette action';
+            const date = camp.date || '';
+            const lieu = camp.location || 'sur place';
+            const hay = `${catKey || ''} ${catLabel || ''}`.toLowerCase();
+
+            let body = '';
+            if (hay.includes('annul')) {
+                body = `${action}${date ? ' prévu le ' + date : ''} est annulé.`;
+            } else if (hay.includes('maintien')) {
+                body = `${action} est maintenu${date ? ' le ' + date : ''}${lieu ? ' à ' + lieu : ''}.`;
+            } else if (hay.includes('visio')) {
+                body = `Réunion visio pour ${action}${date ? ' le ' + date : ''}.`;
+            } else if (hay.includes('accept')) {
+                body = `Bien noté ta venue pour ${action}${date ? ' le ' + date : ''}${lieu ? ' à ' + lieu : ''}.`;
+            } else if (hay.includes('refus')) {
+                body = `Bien noté pour ${action}${date ? ' le ' + date : ''}, ce sera pour une prochaine fois.`;
+            } else if (hay.includes('veille')) {
+                body = `Rappel demain : ${action}${date ? ' le ' + date : ''}${lieu ? ' à ' + lieu : ''}.`;
+            } else if (hay.includes('jour')) {
+                body = `Aujourd'hui : ${action}${date ? ' à ' + date : ''}${lieu ? ' à ' + lieu : ''}.`;
+            } else if (hay.includes('relance')) {
+                body = `Tu viens à ${action}${date ? ' le ' + date : ''}${lieu ? ' (' + lieu + ')' : ''} ?`;
+            } else {
+                body = `Dispo pour ${action}${date ? ' le ' + date : ''}${lieu ? ' (' + lieu + ')' : ''} ?`;
+            }
+
+            const prefixed = ensureSalutPrefix(body, isGroupCat, prenom);
+            return ensureLinkIncluded(prefixed, apLink);
+        }
+
         function renderMilitantCardHtml(eventId, item, realIndex) {
             let badgeClass = item.status === 'Participe' ? 'bg-success' : (item.status === 'Refus' ? 'bg-danger' : (item.status === 'Peut-être' ? 'bg-purple' : (item.status === 'En attente de réponse' ? 'bg-warning' : 'bg-info')));
             let displayStatus = item.status;
@@ -1576,6 +1626,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
         function buildGroupMessageFromCategory(eventId, catKey) {
             const camp = campaigns[eventId] || {};
             const catObj = templates[catKey] || {};
+            const catLabel = catObj.label || catKey || '';
             const list = Array.isArray(catObj.list) ? catObj.list : [];
             const apLink = extractActionPopulaireLink(camp);
 
@@ -1590,8 +1641,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 msg = sanitizeGroupMessage(msg);
                 return ensureLinkIncluded(msg, apLink);
             }
-            const fallback = sanitizeGroupMessage(`Rdv pour ${camp.name || ''} le ${camp.date || ''}${camp.location ? ' à ' + camp.location : ''}.`);
-            return ensureLinkIncluded(fallback, apLink);
+            return buildDefaultMessageForType(catKey, catLabel, camp, '', true);
         }
 
         function ensureGroupDraftMessage(eventId) {
@@ -1707,7 +1757,8 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 let msg = (item.message || '').trim();
                 if (!msg) {
                     const defaultCat = Object.keys(templates).find(k => !templates[k]?.isGroup) || Object.keys(templates)[0];
-                    const list = templates[defaultCat]?.list || [];
+                    const catObj = templates[defaultCat] || {};
+                    const list = catObj.list || [];
                     if (list.length > 0) {
                         const tpl = list[Math.floor(Math.random() * list.length)];
                         msg = tpl
@@ -1721,7 +1772,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                     } else if (groupBaseMsg) {
                         msg = item.name ? groupBaseMsg.replace(/^Salut\s*!/i, `Salut ${item.name} !`) : groupBaseMsg;
                     } else {
-                        msg = ensureLinkIncluded(`Salut ${item.name || ''} ! Rdv pour ${camp.name || ''} le ${camp.date || ''}.`, apLink);
+                        msg = buildDefaultMessageForType(defaultCat, catObj.label || '', camp, item.name || '', false);
                     }
                     queueList[realIndex].message = msg;
                 }
@@ -1834,6 +1885,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 const { filtered } = getFilteredSortedQueue(eventId);
                 let queueHtml = '';
                 let groupComposerHtml = '';
+                let detailsBlockHtml = '';
 
                 if(isExpanded) {
                     const currentGroupText = ensureGroupDraftMessage(eventId);
@@ -1861,7 +1913,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                                 <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:8px 14px; font-size:0.82rem; background:var(--purple);">📡 Envoyer via SMSGate</button>
                                 <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:#718096;">📲 SMS natif (secours)</button>
-                                <button onclick="sendGroupMailNative('${eventId}')" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail (CCI)</button>
+                                <button onclick="sendGroupMailNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail (CCI)</button>
                             </div>
                         </div>`;
 
@@ -1870,7 +1922,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
                     });
 
-                    var detailsBlockHtml = `
+                    detailsBlockHtml = `
                         <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
                             <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
                             <input type="text" id="camp_name_${eventId}" value="${escapeHtmlAttr(camp.name)}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
@@ -1878,7 +1930,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                                 <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${escapeHtmlAttr(camp.date)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                                 <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${escapeHtmlAttr(camp.location || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                             </div>
-                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Action Populaire :</label><input type="text" id="camp_link_${eventId}" value="${escapeHtmlAttr(currentApLink)}" placeholder="https://actionpopulaire.fr/..." style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Action Populaire (détecté auto si présent dans l'agenda) :</label><input type="text" id="camp_link_${eventId}" value="${escapeHtmlAttr(currentApLink)}" placeholder="https://actionpopulaire.fr/..." style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                             <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
                         </div>`;
                 }
@@ -1966,14 +2018,10 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                         .replace(/{lieu}/g, camp.location || "sur place")
                         .replace(/\{lien\}/gi, apLink);
                     if (isGroupCat) baseMsg = sanitizeGroupMessage(baseMsg);
+                    else baseMsg = ensureSalutPrefix(baseMsg, false, item.name || "");
                     baseMsg = ensureLinkIncluded(baseMsg, apLink);
                 } else {
-                    baseMsg = ensureLinkIncluded(
-                        isGroupCat
-                            ? `Salut ! Rdv pour ${camp.name || ""} (${camp.date || ""}).`
-                            : `Salut ${item.name || ""} ! Rdv pour ${camp.name || ""} (${camp.date || ""}).`,
-                        apLink
-                    );
+                    baseMsg = buildDefaultMessageForType(catKey, catLabel, camp, isGroupCat ? '' : (item.name || ""), isGroupCat);
                 }
             }
 
@@ -2377,19 +2425,24 @@ Texte de base : ${rawMessage || '(aucun)'}`;
             db.ref('googleContactsSync').once('value', (snap) => {
                 const synced = snap.val();
                 if (!synced) {
-                    alert("Aucune synchronisation récente trouvée dans Firebase ('googleContactsSync'). Tu peux importer un CSV ci-dessous ou configurer le script GitHub Action 'sync-contacts.js'.");
+                    alert("Aucune synchronisation récente trouvée dans Firebase ('googleContactsSync'). Tu peux importer un CSV ci-dessous ou vérifier ton workflow de synchro Google Contacts.");
                     return;
                 }
                 const list = Array.isArray(synced) ? synced : Object.values(synced);
                 let added = 0;
+                let skippedNoPhone = 0;
                 list.forEach(c => {
-                    const p = cleanPhone(c.phone);
-                    if (!p) return;
+                    const rawP = c.phone || c.tel || c.mobile || c.phoneNumber || '';
+                    const p = cleanPhone(rawP);
+                    if (!p || p.length < 9) {
+                        skippedNoPhone++;
+                        return;
+                    }
                     if (!militants.some(m => cleanPhone(m.phone) === p)) {
                         militants.push({
-                            name: c.name || "",
-                            lastname: c.lastname || "",
-                            company: c.company || "",
+                            name: c.name || c.firstName || c.givenName || "",
+                            lastname: c.lastname || c.lastName || c.familyName || "",
+                            company: c.company || c.tag || c.organization || "",
                             city: c.city || "",
                             phone: p,
                             email: c.email || ""
@@ -2400,7 +2453,7 @@ Texte de base : ${rawMessage || '(aucun)'}`;
                 sortMilitants();
                 saveData();
                 renderMilitants();
-                alert(`Synchronisation terminée : ${added} nouveau(x) contact(s) ajouté(s).`);
+                alert(`Synchro terminée : ${added} nouveau(x) contact(s) ajouté(s) sur ${list.length} reçus dans Firebase (${skippedNoPhone} sans numéro valide ignorés). Si de nouveaux contacts Google manquent encore, vérifie la dernière exécution du script qui remplit 'googleContactsSync'.`);
             });
         }
 
