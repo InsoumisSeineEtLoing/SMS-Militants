@@ -789,16 +789,17 @@
                     })
                 });
                 const rawText = await resp.text();
-                if (!resp.ok) {
-                    throw new Error(`HTTP ${resp.status} ${rawText.slice(0, 120)}`);
-                }
                 let parsed = null;
                 try {
                     parsed = JSON.parse(rawText);
                 } catch (_) {
-                    return rawText;
+                    parsed = null;
                 }
-                return extractTextFromWorkerPayload(parsed);
+                if (!resp.ok) {
+                    const msg = parsed?.error || parsed?.message || rawText || `HTTP ${resp.status}`;
+                    throw new Error(`HTTP ${resp.status} — ${msg}`);
+                }
+                return extractTextFromWorkerPayload(parsed ?? rawText);
             } finally {
                 clearTimeout(timer);
             }
