@@ -1870,8 +1870,15 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
         async function sendGroupPersonalizedViaSmsGate(eventId) {
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const smsTargets = filtered.filter(i => !!cleanPhone(i.phone));
-            if (!smsTargets.length) { alert("Aucun contact avec numéro de téléphone dans la liste filtrée."); return; }
+            const smsTargets = filtered.filter(i => {
+                if (!cleanPhone(i.phone)) return false;
+                if (i.status === 'Participe' || i.status === 'Refus') return false;
+                return true;
+            });
+            if (!smsTargets.length) {
+                alert("Aucun contact éligible via SMSGate (les statuts 'Oui' et 'Non' sont exclus, ou aucun numéro trouvé).");
+                return;
+            }
 
             const camp = campaigns[eventId] || {};
             const waLink = getWhatsappLink(camp);
@@ -1936,6 +1943,15 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     await sleepMs(waitMs);
                 }
             }
+
+            saveData();
+            renderCampaigns();
+            if (errorDetails.length > 0) {
+                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate.\nErreurs :\n- ${errorDetails.join('\n- ')}`);
+            } else {
+                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis avec succès via SMSGate !`);
+            }
+        }
 
             saveData();
             renderCampaigns();
