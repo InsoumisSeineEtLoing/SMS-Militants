@@ -506,7 +506,7 @@
         <div id="view-templates" class="view-section">
             <div class="card">
                 <h2>💬 Gestion des Messages Types</h2>
-                <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong>, <strong>{lien}</strong> (lien Action Populaire extrait de l'agenda), <strong>{whatsapp}</strong> (lien Boucle WhatsApp si renseigné). Aucune personnalisation au prénom.</p>
+                <p style="font-size:0.8rem; color:var(--gray); margin-top:0;">Balises : <strong>{action}</strong>, <strong>{date}</strong>, <strong>{lieu}</strong>, <strong>{whatsapp}</strong> (lien Boucle WhatsApp si renseigné). Aucune personnalisation au prénom.</p>
 
                 <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 15px;">
                     <label style="font-size:0.85rem;">Ajouter un type de message :</label>
@@ -522,7 +522,7 @@
                 </div>
 
                 <div style="background: #fffaf0; padding: 12px; border-radius: 8px; border: 1px solid #feebc8; margin-bottom: 15px;">
-                    <label style="font-size:0.85rem; color:#c05621;">✨ IA correctrice (corrige le texte type & ajoute les liens si présents) :</label>
+                    <label style="font-size:0.85rem; color:#c05621;">✨ IA correctrice (corrige le texte type & ajoute le lien WhatsApp si présent) :</label>
                     <div style="font-size:0.78rem; color:#744210; margin-bottom:8px;">Passe par <code>gemini-sms-proxy.insoumisud77.workers.dev</code>. Clé locale optionnelle :</div>
                     <div style="display:flex; gap:8px;">
                         <input type="password" id="gemini-api-key" placeholder="Clé locale optionnelle..." style="margin-bottom:0; font-size:0.85rem; background:#fff;">
@@ -730,77 +730,6 @@
             return new Promise(resolve => setTimeout(resolve, ms));
         }
 
-        function collectStringsDeep(val, out = [], depth = 0) {
-            if (!val || depth > 5) return out;
-            if (typeof val === 'string' || typeof val === 'number') {
-                out.push(String(val));
-            } else if (Array.isArray(val)) {
-                val.forEach(v => collectStringsDeep(v, out, depth + 1));
-            } else if (typeof val === 'object') {
-                Object.entries(val).forEach(([k, v]) => {
-                    if (/href|url|link|description|attachments|conference/i.test(k) || typeof v === 'string' || typeof v === 'object') {
-                        collectStringsDeep(v, out, depth + 1);
-                    }
-                });
-            }
-            return out;
-        }
-
-        function normalizeActionPopulaireUrl(rawUrl) {
-            if (!rawUrl) return "";
-            let found = String(rawUrl)
-                .replace(/&amp;/gi, '&')
-                .trim()
-                .replace(/[.,;!?'"»\)\]]+$/, '');
-            if (!/actionpopulaire\.fr/i.test(found)) return "";
-            if (!/^https?:\/\//i.test(found)) {
-                found = 'https://' + found.replace(/^\/\//, '');
-            }
-            return found;
-        }
-
-        function extractActionPopulaireLink(evOrCamp) {
-            if (!evOrCamp) return "";
-            const directFields = [
-                evOrCamp.actionPopulaireLink,
-                evOrCamp.actionPopulaire,
-                evOrCamp.inscription,
-                evOrCamp.url,
-                evOrCamp.link,
-                evOrCamp.htmlLink,
-                evOrCamp.hangoutLink,
-                evOrCamp.description,
-                evOrCamp.summary,
-                evOrCamp.name,
-                evOrCamp.originalName,
-                evOrCamp.location
-            ];
-            const extraStrings = collectStringsDeep(evOrCamp.conferenceData)
-                .concat(collectStringsDeep(evOrCamp.attachments))
-                .concat(collectStringsDeep(evOrCamp.source))
-                .concat(collectStringsDeep(evOrCamp.extendedProperties));
-
-            const candidates = directFields.filter(Boolean).map(String).concat(extraStrings);
-            for (const str of candidates) {
-                const decoded = (() => {
-                    try { return decodeURIComponent(str); } catch (e) { return str; }
-                })();
-
-                const hrefMatch = decoded.match(/href\s*=\s*["']([^"']*actionpopulaire\.fr[^"']*)["']/i);
-                if (hrefMatch && hrefMatch[1]) {
-                    const norm = normalizeActionPopulaireUrl(hrefMatch[1]);
-                    if (norm) return norm;
-                }
-
-                const fullMatch = decoded.match(/(?:https?:\/\/)?(?:www\.)?actionpopulaire\.fr(?:\/[^\s<>"')\]\n]*)?/i);
-                if (fullMatch && fullMatch[0]) {
-                    const norm = normalizeActionPopulaireUrl(fullMatch[0]);
-                    if (norm) return norm;
-                }
-            }
-            return "";
-        }
-
         function cleanAiOutputText(txt) {
             return String(txt || '')
                 .replace(/^```[a-z]*\s*/i, '')
@@ -845,18 +774,14 @@
             return String(text || '')
                 .replace(/\{prenom\}/gi, '')
                 .replace(/\{nom\}/gi, '')
+                .replace(/\{lien\}/gi, '')
                 .replace(/\s{2,}/g, ' ')
                 .replace(/\s+([!?;:])/g, '$1')
                 .trim();
         }
 
-        function stripExistingLinkMentions(text, apLink, waLink) {
+        function stripExistingWhatsappMention(text, waLink) {
             let out = String(text || '');
-            if (apLink) {
-                const escaped = apLink.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                out = out.replace(new RegExp(`(?:—|-|•)?\\s*Pour t'inscrire\\s*:\\s*${escaped}`, 'gi'), '');
-                out = out.replace(new RegExp(escaped, 'g'), '');
-            }
             if (waLink) {
                 const escapedWa = waLink.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 out = out.replace(new RegExp(`(?:—|-|•)?\\s*rejoins la boucle whatsapp de l'évènement\\s*:\\s*${escapedWa}`, 'gi'), '');
@@ -865,23 +790,14 @@
             return out.replace(/\s*(?:—|•)\s*(?:—|•)\s*/g, ' — ').replace(/(?:\s*(?:—|•)\s*)+$/g, '').trim();
         }
 
-        function applyLinksToMessage(text, apLink, waLink) {
+        function applyWhatsappToMessage(text, waLink) {
             let out = stripPersonalizationTags(text);
-            const cleanAp = normalizeActionPopulaireUrl(apLink);
             const cleanWa = String(waLink || '').trim();
-            out = stripExistingLinkMentions(out, cleanAp, cleanWa);
-
-            const additions = [];
-            if (cleanAp) {
-                additions.push(`Pour t'inscrire : ${cleanAp}`);
+            out = stripExistingWhatsappMention(out, cleanWa);
+            if (!cleanWa) {
+                return out;
             }
-            if (cleanWa) {
-                additions.push(`rejoins la boucle whatsapp de l'évènement : ${cleanWa}`);
-            }
-            if (additions.length > 0) {
-                out = `${out} — ${additions.join(' • ')}`.trim();
-            }
-            return out;
+            return `${out} — rejoins la boucle whatsapp de l'évènement : ${cleanWa}`.trim();
         }
 
         function getWhatsappLink(evOrCamp) {
@@ -890,9 +806,8 @@
         }
 
         async function polishSmsWithAI(rawMessage, contextInfo) {
-            const apLink = normalizeActionPopulaireUrl(contextInfo.lien || '');
             const waLink = (contextInfo.whatsapp || '').trim();
-            const baseWithoutLinks = stripExistingLinkMentions(stripPersonalizationTags(rawMessage), apLink, waLink);
+            const baseWithoutWa = stripExistingWhatsappMention(stripPersonalizationTags(rawMessage), waLink);
 
             const prompt = `Tu es uniquement un correcteur de français pour SMS militants courts.
 Corrige les fautes d'orthographe, de grammaire, d'accord, d'article (ex: "On prépare Assemblée" -> "On prépare l'Assemblée", "à évènement" -> "à l'évènement") et de ponctuation du texte ci-dessous.
@@ -902,10 +817,10 @@ Règles strictes :
 - N'ajoute aucun lien toi-même.
 - Renvoie UNIQUEMENT le texte corrigé, sans guillemets ni explication.
 
-Texte à corriger : ${baseWithoutLinks || ''}`;
+Texte à corriger : ${baseWithoutWa || ''}`;
 
             const localKey = getGeminiKey();
-            let corrected = baseWithoutLinks;
+            let corrected = baseWithoutWa;
             try {
                 corrected = cleanAiOutputText(await callGeminiViaWorker(prompt));
             } catch (e) {
@@ -915,16 +830,16 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     } catch (fallbackErr) {
                         console.error("Erreur IA (Worker + fallback):", e, fallbackErr);
                         alert("Impossible de contacter l'IA pour le moment (" + e.message + "). Le message généré est conservé.");
-                        return applyLinksToMessage(baseWithoutLinks, apLink, waLink);
+                        return applyWhatsappToMessage(baseWithoutWa, waLink);
                     }
                 } else {
                     console.error("Erreur IA:", e);
                     alert("Impossible de contacter l'IA pour le moment (" + e.message + "). Le message généré est conservé.");
-                    return applyLinksToMessage(baseWithoutLinks, apLink, waLink);
+                    return applyWhatsappToMessage(baseWithoutWa, waLink);
                 }
             }
 
-            return applyLinksToMessage(corrected || baseWithoutLinks, apLink, waLink);
+            return applyWhatsappToMessage(corrected || baseWithoutWa, waLink);
         }
 
         let templates = {
@@ -1003,10 +918,7 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             db.ref('calendarEvents').on('value', (snap) => {
                 if (snap.val()) {
                     let rawEvents = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
-                    calendarEvents = rawEvents.filter(Boolean).map(ev => ({
-                        ...ev,
-                        actionPopulaireLink: extractActionPopulaireLink(ev)
-                    }));
+                    calendarEvents = rawEvents.filter(Boolean);
                     renderCalendarEvents();
                 }
             });
@@ -1230,8 +1142,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 const locationStr = ev.location || '';
                 const safeLocation = locationStr.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const eventId = "ev_" + (ev.timestamp || idx);
-                const apLink = extractActionPopulaireLink(ev) || extractActionPopulaireLink(campaigns[eventId]);
-                const safeApLink = apLink.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
                 let activeCampBadge = '';
                 if (campaigns[eventId]) {
@@ -1239,16 +1149,12 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     activeCampBadge = `<div style="margin-top:6px;"><button onclick="goToCampaign('${eventId}')" class="tag bg-success" style="border:none; cursor:pointer; font-size:0.75rem; padding:5px 10px; width:auto;">📋 Campagne active (${totalM} contacts) — Cliquer pour voir</button></div>`;
                 }
 
-                const apLinkHtml = apLink
-                    ? `<br>🔗 <a href="${escapeHtmlAttr(apLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--info); word-break:break-all;">${escapeHtmlAttr(apLink)}</a>`
-                    : '';
-
                 html += `
                     <div style="background:#f7fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; margin-bottom:10px;">
                         <div style="font-weight:bold; font-size:1rem; margin-bottom:4px;">${escapeHtmlAttr(ev.summary)}</div>
-                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${escapeHtmlAttr(dateTimeStr)} <br>📍 ${escapeHtmlAttr(locationStr || 'Lieu non spécifié')}${apLinkHtml}</div>
+                        <div style="font-size:0.85rem; color:var(--gray); margin-bottom:8px;">📅 ${escapeHtmlAttr(dateTimeStr)} <br>📍 ${escapeHtmlAttr(locationStr || 'Lieu non spécifié')}</div>
                         ${activeCampBadge}
-                        <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0}, '${safeApLink}')" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
+                        <button onclick="openLaunchPageForEvent('${eventId}', '${safeSummary}', '${dateTimeStr}', '${displayDateStr}', '${safeLocation}', ${ev.timestamp || 0})" style="padding:8px 12px; font-size:0.85rem; margin-top:8px;">🚀 Lancer la campagne</button>
                     </div>`;
             });
             html += '</div>';
@@ -1261,10 +1167,9 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             renderCampaigns();
         }
 
-        function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp, apLink = "") {
+        function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp) {
             if (militants.length === 0) { alert("Ajoute d'abord des contacts !"); return; }
             launchTargetEventId = eventId;
-            const resolvedLink = normalizeActionPopulaireUrl(apLink) || extractActionPopulaireLink(campaigns[eventId]);
             launchCachedEventData = {
                 originalName: actionName,
                 name: actionName,
@@ -1272,12 +1177,11 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 rawDate: rawDateStr,
                 location: actionLocation,
                 timestamp: timestamp,
-                actionPopulaireLink: resolvedLink,
                 whatsappLink: campaigns[eventId]?.whatsappLink || ""
             };
 
             document.getElementById('launch-page-title').innerText = `🚀 Sélection - ${actionName}`;
-            document.getElementById('launch-event-summary').innerText = `📅 ${actionDate}  •  📍 ${actionLocation || 'Lieu non spécifié'}${resolvedLink ? '  •  🔗 ' + resolvedLink : ''}`;
+            document.getElementById('launch-event-summary').innerText = `📅 ${actionDate}  •  📍 ${actionLocation || 'Lieu non spécifié'}`;
             renderLaunchTagsStep();
             switchView('launch');
         }
@@ -1415,15 +1319,11 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     date: launchCachedEventData.date,
                     rawDate: launchCachedEventData.rawDate,
                     location: launchCachedEventData.location,
-                    actionPopulaireLink: normalizeActionPopulaireUrl(launchCachedEventData.actionPopulaireLink) || extractActionPopulaireLink(launchCachedEventData),
                     whatsappLink: launchCachedEventData.whatsappLink || "",
                     timestamp: launchCachedEventData.timestamp || new Date().getTime(),
                     queue: selectedMilitants
                 };
             } else {
-                if (!campaigns[launchTargetEventId].actionPopulaireLink && launchCachedEventData?.actionPopulaireLink) {
-                    campaigns[launchTargetEventId].actionPopulaireLink = normalizeActionPopulaireUrl(launchCachedEventData.actionPopulaireLink);
-                }
                 if (!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
                 let currentKeys = campaigns[launchTargetEventId].queue.map(q => getContactKey(q));
                 selectedMilitants.forEach(sm => {
@@ -1442,13 +1342,12 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             const newName = document.getElementById(`camp_name_${eventId}`).value.trim();
             const newDate = document.getElementById(`camp_date_${eventId}`).value.trim();
             const newLocation = document.getElementById(`camp_loc_${eventId}`).value.trim();
-            const newLink = normalizeActionPopulaireUrl(document.getElementById(`camp_link_${eventId}`)?.value.trim() || '');
             const newWhatsapp = document.getElementById(`camp_wa_${eventId}`)?.value.trim() || '';
             if (campaigns[eventId]) {
                 campaigns[eventId].name = newName || campaigns[eventId].name;
                 campaigns[eventId].date = newDate || campaigns[eventId].date;
                 campaigns[eventId].location = newLocation;
-                campaigns[eventId].actionPopulaireLink = newLink;
+                delete campaigns[eventId].actionPopulaireLink;
                 campaigns[eventId].whatsappLink = newWhatsapp;
                 delete groupDraftMessages[eventId];
                 saveData();
@@ -1550,7 +1449,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
         }
 
         function buildDefaultMessageForType(catKey, catLabel, camp) {
-            const apLink = extractActionPopulaireLink(camp);
             const waLink = getWhatsappLink(camp);
             const action = camp.name || 'cette action';
             const date = camp.date || '';
@@ -1578,7 +1476,7 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 body = `Salut ! Dispo pour ${action}${date ? ' le ' + date : ''}${lieu ? ' (' + lieu + ')' : ''} ?`;
             }
 
-            return applyLinksToMessage(body, apLink, waLink);
+            return applyWhatsappToMessage(body, waLink);
         }
 
         function renderMilitantCardHtml(eventId, item, realIndex) {
@@ -1713,7 +1611,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             const catObj = templates[catKey] || {};
             const catLabel = catObj.label || catKey || '';
             const list = Array.isArray(catObj.list) ? catObj.list : [];
-            const apLink = extractActionPopulaireLink(camp);
             const waLink = getWhatsappLink(camp);
 
             if (list.length > 0) {
@@ -1721,13 +1618,13 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 let msg = tpl
                     .replace(/\{prenom\}/gi, '')
                     .replace(/\{nom\}/gi, '')
+                    .replace(/\{lien\}/gi, '')
                     .replace(/\{action\}/g, camp.name || '')
                     .replace(/\{date\}/g, camp.date || '')
                     .replace(/\{lieu\}/g, camp.location || 'sur place')
-                    .replace(/\{lien\}/gi, apLink)
                     .replace(/\{whatsapp\}/gi, waLink);
                 msg = stripPersonalizationTags(msg);
-                return applyLinksToMessage(msg, apLink, waLink);
+                return applyWhatsappToMessage(msg, waLink);
             }
             return buildDefaultMessageForType(catKey, catLabel, camp);
         }
@@ -1761,7 +1658,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             const catObj = templates[catKey] || {};
             const catLabel = catObj.label || catKey || 'Message';
             const camp = campaigns[eventId] || {};
-            const apLink = extractActionPopulaireLink(camp);
             const waLink = getWhatsappLink(camp);
 
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
@@ -1777,10 +1673,9 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     action: camp.name || "",
                     date: camp.date || "",
                     lieu: camp.location || "",
-                    lien: apLink,
                     whatsapp: waLink
                 }).then((aiText) => {
-                    const cleaned = applyLinksToMessage(aiText, apLink, waLink);
+                    const cleaned = applyWhatsappToMessage(aiText, waLink);
                     groupDraftMessages[eventId] = cleaned;
                     const box = document.getElementById(`group_msg_editor_${eventId}`);
                     if (box) box.value = cleaned;
@@ -1851,7 +1746,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
             if (!smsTargets.length) { alert("Aucun contact avec numéro de téléphone dans la liste filtrée."); return; }
 
             const camp = campaigns[eventId] || {};
-            const apLink = extractActionPopulaireLink(camp);
             const waLink = getWhatsappLink(camp);
             const gateCfg = getSmsGateConfig();
             const gateUrl = gateCfg.url;
@@ -1870,7 +1764,7 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 let msg = stripPersonalizationTags(item.message || '');
                 if (!msg) {
                     msg = groupBaseMsg || buildDefaultMessageForType('groupe_info', 'Message groupe', camp);
-                    msg = applyLinksToMessage(msg, apLink, waLink);
+                    msg = applyWhatsappToMessage(msg, waLink);
                     queueList[realIndex].message = msg;
                 }
 
@@ -1994,8 +1888,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                 if (isExpanded) {
                     const currentGroupText = ensureGroupDraftMessage(eventId);
                     const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
-                    const matchingEv = calendarEvents.find((_, i) => ("ev_" + (calendarEvents[i].timestamp || i)) === eventId);
-                    const currentApLink = extractActionPopulaireLink(camp) || extractActionPopulaireLink(matchingEv);
                     const currentWaLink = getWhatsappLink(camp);
                     let groupCatOptions = '';
                     for (let cat in templates) {
@@ -2035,7 +1927,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                                 <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${escapeHtmlAttr(camp.date)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                                 <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${escapeHtmlAttr(camp.location || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                             </div>
-                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Action Populaire :</label><input type="text" id="camp_link_${eventId}" value="${escapeHtmlAttr(currentApLink)}" placeholder="https://actionpopulaire.fr/..." style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                             <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Boucle Whatsapp :</label><input type="text" id="camp_wa_${eventId}" value="${escapeHtmlAttr(currentWaLink)}" placeholder="https://chat.whatsapp.com/..." style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
                             <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
                         </div>`;
@@ -2109,7 +2000,6 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
 
             const camp = campaigns[eventId] || {};
             const item = camp.queue[index];
-            const apLink = extractActionPopulaireLink(camp);
             const waLink = getWhatsappLink(camp);
 
             const editorEl = document.getElementById(`msg_editor_${eventId}_${index}`);
@@ -2120,13 +2010,13 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     baseMsg = randomTpl
                         .replace(/\{prenom\}/gi, '')
                         .replace(/\{nom\}/gi, '')
+                        .replace(/\{lien\}/gi, '')
                         .replace(/\{action\}/g, camp.name || "")
                         .replace(/\{date\}/g, camp.date || "")
                         .replace(/\{lieu\}/g, camp.location || "sur place")
-                        .replace(/\{lien\}/gi, apLink)
                         .replace(/\{whatsapp\}/gi, waLink);
                     baseMsg = stripPersonalizationTags(baseMsg);
-                    baseMsg = applyLinksToMessage(baseMsg, apLink, waLink);
+                    baseMsg = applyWhatsappToMessage(baseMsg, waLink);
                 } else {
                     baseMsg = buildDefaultMessageForType(catKey, catLabel, camp);
                 }
@@ -2139,10 +2029,9 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                     action: camp.name || "",
                     date: camp.date || "",
                     lieu: camp.location || "",
-                    lien: apLink,
                     whatsapp: waLink
                 });
-                finalMsg = applyLinksToMessage(finalMsg, apLink, waLink);
+                finalMsg = applyWhatsappToMessage(finalMsg, waLink);
             }
 
             campaigns[eventId].queue[index].message = finalMsg;
@@ -2310,7 +2199,7 @@ Texte à corriger : ${baseWithoutLinks || ''}`;
                         });
                     }
 
-                    if (globalStatStatusFilter !== 'all' && !rows) continue;
+                    if (globalStatStatusFilter !== 'all' && !rows) return;
 
                     let cTotal = cYes + cMaybe + cNo + cWaiting + cContact;
                     html += `<div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
