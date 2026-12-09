@@ -796,10 +796,11 @@
                     parsed = null;
                 }
                 if (!resp.ok) {
-                    const msg = parsed?.error || parsed?.message || rawText || `HTTP ${resp.status}`;
+                    const msg = (parsed && (parsed.error?.message || parsed.error)) || rawText || `Erreur HTTP ${resp.status}`;
                     throw new Error(`HTTP ${resp.status} — ${msg}`);
                 }
-                return extractTextFromWorkerPayload(parsed ?? rawText);
+                if (!parsed) return rawText;
+                return extractTextFromWorkerPayload(parsed);
             } finally {
                 clearTimeout(timer);
             }
@@ -1683,7 +1684,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                         ${smsLink}
                         ${mailLink}
                     </div>
-                   <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
                         <button onclick="setStatus('${eventId}', ${realIndex}, 'À contacter')" class="btn-secondary" style="font-size:0.88rem; padding:8px 12px; background:#4a5568; width:auto;">🔄 À contacter</button>
                         <button onclick="setStatus('${eventId}', ${realIndex}, 'En attente de réponse')" class="btn-secondary" style="font-size:0.88rem; padding:8px 12px; background:#d69e2e; width:auto;">⏳ En attente</button>
                         <button onclick="setStatus('${eventId}', ${realIndex}, 'Peut-être')" class="btn-secondary" style="font-size:0.88rem; padding:8px 12px; background:#805ad5; width:auto;">🤔 Peut-être</button>
@@ -1815,11 +1816,30 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             if (ta) ta.value = currentText;
         }
 
+        function hasAlreadyReceivedSms(item) {
+            if (!item) return false;
+            const hist = normalizeHistoryList(item);
+            if (hist.some(h => /sms/i.test(String(h.type || '')))) {
+                return true;
+            }
+            if (item.sentAt && /sms/i.test(String(item.sentAt))) {
+                return true;
+            }
+            return false;
+        }
+
         function sendGroupSmsNative(eventId) {
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const smsTargets = filtered.filter(i => !!cleanPhone(i.phone));
+            const smsTargets = filtered.filter(i => {
+                if (!cleanPhone(i.phone)) return false;
+                if (i.status === 'Participe' || i.status === 'Refus') return false;
+                return true;
+            });
             const phones = smsTargets.map(i => cleanPhone(i.phone));
-            if (!phones.length) { alert("Aucun numéro de téléphone dans la liste filtrée (les contacts avec e-mail seul peuvent être joints par Mail)."); return; }
+            if (!phones.length) {
+                alert("Aucun contact éligible au SMS groupé (les statuts 'Oui' et 'Non' sont exclus, ou aucun numéro trouvé).");
+                return;
+            }
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             const groupMsg = stripPersonalizationTags(ta ? ta.value : ensureGroupDraftMessage(eventId));
             groupDraftMessages[eventId] = groupMsg;
@@ -1842,9 +1862,17 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
         function sendGroupMailNative(eventId) {
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const mailTargets = filtered.filter(i => !!(i.email || '').trim());
+            const mailTargets = filtered.filter(i => {
+                if (!(i.email || '').trim()) return false;
+                if (i.status === 'Participe' || i.status === 'Refus') return false;
+                if (hasAlreadyReceivedSms(i)) return false;
+                return true;
+            });
             const emails = mailTargets.map(i => (i.email || '').trim());
-            if (!emails.length) { alert("Aucune adresse e-mail renseignée dans la liste filtrée."); return; }
+            if (!emails.length) {
+                alert("Aucun contact éligible au mail groupé (les statuts 'Oui'/'Non' et ceux ayant déjà reçu un SMS sont exclus).");
+                return;
+            }
             const camp = campaigns[eventId];
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             const groupMsg = stripPersonalizationTags(ta ? ta.value : ensureGroupDraftMessage(eventId));
