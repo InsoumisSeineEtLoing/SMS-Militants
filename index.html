@@ -1953,15 +1953,6 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             }
         }
 
-            saveData();
-            renderCampaigns();
-            if (errorDetails.length > 0) {
-                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate.\nErreurs :\n- ${errorDetails.join('\n- ')}`);
-            } else {
-                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis avec succès via SMSGate !`);
-            }
-        }
-
         function updateCampaignSearch(eventId, val) {
             campaignSearches[eventId] = val;
             let queueContainer = document.getElementById(`queue_container_${eventId}`);
