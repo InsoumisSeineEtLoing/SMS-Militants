@@ -838,8 +838,8 @@
         function stripExistingWhatsappMention(text, waLink) {
             let out = String(text || '');
             if (waLink) {
-                const escapedWa = waLink.replace(/[.*+?^${}()|[\]\]/g, '\$&');
-                out = out.replace(new RegExp(`(?:—|-|•)?\s*rejoins la boucle whatsapp de l'évènement\s*:?\s*${escapedWa}`, 'gi'), '');
+                const escapedWa = waLink.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                out = out.replace(new RegExp(`(?:—|-|•)?\\s*rejoins la boucle whatsapp de l'évènement\\s*:?\\s*${escapedWa}`, 'gi'), '');
                 out = out.replace(new RegExp(escapedWa, 'g'), '');
             }
             out = out.replace(/\s*(?:—|-|•)\s*rejoins la boucle whatsapp de l'évènement\s*:?\s*$/gi, '');
@@ -1188,7 +1188,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
             let html = '<div class="events-scroll-box">';
             filteredEvents.forEach((ev, idx) => {
-                const safeSummary = (ev.summary || 'Action').replace(/'/g, "\'").replace(/"/g, '&quot;');
+                const safeSummary = (ev.summary || 'Action').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let displayDateStr = ev.date;
                 let displayTimeStr = ev.time || '';
                 if (ev.timestamp) {
@@ -1200,7 +1200,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
                 const dateTimeStr = displayTimeStr ? `${displayDateStr} à ${displayTimeStr}` : displayDateStr;
                 const locationStr = ev.location || '';
-                const safeLocation = locationStr.replace(/'/g, "\'").replace(/"/g, '&quot;');
+                const safeLocation = locationStr.replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 const eventId = "ev_" + (ev.timestamp || idx);
 
                 let activeCampBadge = '';
@@ -1939,10 +1939,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             saveData();
             renderCampaigns();
             if (errorDetails.length > 0) {
-                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate.
-Erreurs :
-- ${errorDetails.join('
-- ')}`);
+                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate.\nErreurs :\n- ${errorDetails.join('\n- ')}`);
             } else {
                 alert(`${remoteSentCount}/${smsTargets.length} SMS transmis avec succès via SMSGate !`);
             }
@@ -2484,8 +2481,7 @@ Erreurs :
 
         function exportCurrentStatsCSV() {
             let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "NomContact,Libelle,Ville,Telephone,Email,Action,DateAction,StatutContact,NombreEntrees,DernierContact
-";
+            csvContent += "NomContact,Libelle,Ville,Telephone,Email,Action,DateAction,StatutContact,NombreEntrees,DernierContact\n";
 
             Object.values(campaigns).forEach(camp => {
                 if (camp.queue) {
@@ -2506,8 +2502,7 @@ Erreurs :
                             `${smsCount}`,
                             `"${item.sentAt || 'Jamais'}"`
                         ];
-                        csvContent += row.join(",") + "
-";
+                        csvContent += row.join(",") + "\n";
                     });
                 }
             });
@@ -2757,7 +2752,7 @@ Erreurs :
                 let pillsHtml = `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === 'all' ? 'active' : ''}" onclick="setMilitantLabelFilter('all')">Tous (${militants.length})</button>`;
                 sortedLabels.forEach(lbl => {
                     const isAct = activeMilitantLabelFilter === lbl;
-                    pillsHtml += `<button type="button" class="label-pill-btn ${isAct ? 'active' : ''}" onclick="setMilitantLabelFilter('${escapeHtmlAttr(lbl).replace(/'/g, "\'")}')">${escapeHtmlAttr(lbl)} (${labelCounts[lbl]})</button>`;
+                    pillsHtml += `<button type="button" class="label-pill-btn ${isAct ? 'active' : ''}" onclick="setMilitantLabelFilter('${escapeHtmlAttr(lbl).replace(/'/g, "\\'")}')">${escapeHtmlAttr(lbl)} (${labelCounts[lbl]})</button>`;
                 });
                 if (noLabelCount > 0) {
                     pillsHtml += `<button type="button" class="label-pill-btn ${activeMilitantLabelFilter === '__none__' ? 'active' : ''}" onclick="setMilitantLabelFilter('__none__')">Sans libellé (${noLabelCount})</button>`;
@@ -2840,9 +2835,7 @@ Erreurs :
 
             const reader = new FileReader();
             reader.onload = function(evt) {
-                let lines = evt.target.result.split(/
-?
-/);
+                let lines = evt.target.result.split(/\r?\n/);
                 let addedCount = 0;
                 let updatedCount = 0;
                 let dupCount = 0;
@@ -2899,11 +2892,7 @@ Erreurs :
                 sortMilitants();
                 saveData();
                 renderMilitants();
-                alert(`Import terminé !
-- Ajoutés : ${addedCount}
-- Mis à jour : ${updatedCount}
-- Doublons inchangés : ${dupCount}
-- Sans téléphone ni mail rejetés : ${noChannelCount}`);
+                alert(`Import terminé !\n- Ajoutés : ${addedCount}\n- Mis à jour : ${updatedCount}\n- Doublons inchangés : ${dupCount}\n- Sans téléphone ni mail rejetés : ${noChannelCount}`);
                 fileInput.value = '';
             };
             reader.readAsText(file);
