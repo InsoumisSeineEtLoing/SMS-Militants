@@ -505,7 +505,33 @@
         <!-- 3. VUE CAMPAGNES -->
         <div id="view-campaigns" class="view-section">
             <div class="card">
-                <h2>📋 Suivi des Campagnes</h2>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:2px solid #edf2f7; padding-bottom:8px; margin-bottom:14px;">
+                    <h2 style="margin:0; border:none; padding:0;">📋 Suivi des Campagnes</h2>
+                    <button type="button" onclick="toggleFreeCampaignCreator()" style="width:auto; padding:8px 14px; font-size:0.85rem; background:var(--purple);">➕ Nouvelle campagne libre</button>
+                </div>
+
+                <div id="free-campaign-creator" style="display:none; background:#f5f0ff; border:2px dashed #6b46c1; border-radius:10px; padding:14px; margin-bottom:15px;">
+                    <div style="font-weight:700; color:#44337a; margin-bottom:10px; font-size:0.95rem;">✍️ Créer une campagne libre (sans évènement d'agenda)</div>
+                    <label style="font-size:0.8rem;">Titre de la campagne :</label>
+                    <input type="text" id="free-camp-title" placeholder="Ex: Sondage disponibilités, Info importante, Mobilisation..." style="background:#fff; margin-bottom:8px; font-size:0.9rem;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                        <div style="flex:1; min-width:140px;">
+                            <label style="font-size:0.75rem; color:var(--gray);">Date (optionnelle) :</label>
+                            <input type="text" id="free-camp-date" placeholder="Ex: Libre ou 15/12/2026" style="background:#fff; margin-bottom:0; font-size:0.85rem;">
+                        </div>
+                        <div style="flex:1; min-width:140px;">
+                            <label style="font-size:0.75rem; color:var(--gray);">Lieu (optionnel) :</label>
+                            <input type="text" id="free-camp-location" placeholder="Optionnel" style="background:#fff; margin-bottom:0; font-size:0.85rem;">
+                        </div>
+                    </div>
+                    <label style="font-size:0.8rem;">Message libre (optionnel — modifiable ensuite) :</label>
+                    <textarea id="free-camp-message" class="msg-editor-textarea" placeholder="Écris ton message libre ici..." style="min-height:80px; margin-top:2px; margin-bottom:10px;"></textarea>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" onclick="startFreeCampaignSelection()" style="width:auto; padding:8px 14px; font-size:0.85rem; background:var(--success);">👥 Choisir les contacts ➔</button>
+                        <button type="button" onclick="toggleFreeCampaignCreator(false)" class="btn-secondary" style="width:auto; padding:8px 12px; font-size:0.85rem; background:var(--gray);">Annuler</button>
+                    </div>
+                </div>
+
                 <div class="nav-tabs">
                     <button id="tab-camp-current" class="active" onclick="switchCampaignTab('current')">🔥 En cours</button>
                     <button id="tab-camp-past" onclick="switchCampaignTab('past')">📁 Passées</button>
@@ -916,6 +942,24 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         let groupSelectedCategories = {};
         let globalStatStatusFilter = 'all';
         let activeMilitantLabelFilter = 'all';
+        let suppressCampaignsRender = false;
+        let smsGateRunningEventId = null;
+        let smsGateAbortRequested = false;
+
+        function getCampaignQueue(camp) {
+            if (!camp) return [];
+            if (Array.isArray(camp.queue)) {
+                const cleaned = camp.queue.filter(Boolean);
+                if (cleaned.length !== camp.queue.length) camp.queue = cleaned;
+                return camp.queue;
+            }
+            if (camp.queue && typeof camp.queue === 'object') {
+                camp.queue = Object.values(camp.queue).filter(Boolean);
+                return camp.queue;
+            }
+            camp.queue = [];
+            return camp.queue;
+        }
 
         let currentTab = 'upcoming';
         let currentCampTab = 'current';
@@ -973,8 +1017,24 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             });
             db.ref('campaigns').on('value', (snap) => {
                 if (snap.val()) {
-                    campaigns = snap.val();
-                    renderUI();
+                    const incoming = snap.val();
+                    Object.keys(incoming).forEach(k => {
+                        if (incoming[k]) {
+                            getCampaignQueue(incoming[k]);
+                            if (typeof groupDraftMessages[k] === 'string' && incoming[k].groupDraft === undefined) {
+                                incoming[k].groupDraft = groupDraftMessages[k];
+                            } else if (typeof incoming[k].groupDraft === 'string') {
+                                groupDraftMessages[k] = incoming[k].groupDraft;
+                            }
+                            if (incoming[k].groupCat) {
+                                groupSelectedCategories[k] = incoming[k].groupCat;
+                            }
+                        }
+                    });
+                    campaigns = incoming;
+                    if (!suppressCampaignsRender) {
+                        renderUI();
+                    }
                 }
             });
             db.ref('calendarEvents').on('value', (snap) => {
@@ -1229,6 +1289,52 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             renderCampaigns();
         }
 
+        function toggleFreeCampaignCreator(forceState) {
+            const box = document.getElementById('free-campaign-creator');
+            if (!box) return;
+            const show = (typeof forceState === 'boolean') ? forceState : (box.style.display === 'none');
+            box.style.display = show ? 'block' : 'none';
+            if (show) {
+                const titleInput = document.getElementById('free-camp-title');
+                if (titleInput) titleInput.focus();
+            }
+        }
+
+        function startFreeCampaignSelection() {
+            if (militants.length === 0) { alert("Ajoute d'abord des contacts !"); return; }
+            const title = (document.getElementById('free-camp-title')?.value || '').trim();
+            if (!title) { alert("Donne un titre à ta campagne libre !"); return; }
+            const dateVal = (document.getElementById('free-camp-date')?.value || '').trim() || 'Campagne libre';
+            const locVal = (document.getElementById('free-camp-location')?.value || '').trim();
+            const msgVal = (document.getElementById('free-camp-message')?.value || '').trim();
+
+            const freeId = 'free_' + Date.now();
+            launchTargetEventId = freeId;
+            launchCachedEventData = {
+                originalName: title,
+                name: title,
+                date: dateVal,
+                rawDate: '',
+                location: locVal,
+                timestamp: 0,
+                isFree: true,
+                groupDraft: msgVal,
+                whatsappLink: '',
+                whatsappIntro: ''
+            };
+
+            document.getElementById('free-camp-title').value = '';
+            document.getElementById('free-camp-date').value = '';
+            document.getElementById('free-camp-location').value = '';
+            document.getElementById('free-camp-message').value = '';
+            toggleFreeCampaignCreator(false);
+
+            document.getElementById('launch-page-title').innerText = `✍️ Campagne libre - ${title}`;
+            document.getElementById('launch-event-summary').innerText = `📅 ${dateVal}${locVal ? '  •  📍 ' + locVal : ''}`;
+            renderLaunchTagsStep();
+            switchView('launch');
+        }
+
         function openLaunchPageForEvent(eventId, actionName, actionDate, rawDateStr, actionLocation, timestamp) {
             if (militants.length === 0) { alert("Ajoute d'abord des contacts !"); return; }
             launchTargetEventId = eventId;
@@ -1239,6 +1345,8 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 rawDate: rawDateStr,
                 location: actionLocation,
                 timestamp: timestamp,
+                isFree: false,
+                groupDraft: campaigns[eventId]?.groupDraft || "",
                 whatsappLink: campaigns[eventId]?.whatsappLink || "",
                 whatsappIntro: campaigns[eventId]?.whatsappIntro || ""
             };
@@ -1409,6 +1517,8 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             });
 
             if (!campaigns[launchTargetEventId]) {
+                const isFree = !!launchCachedEventData.isFree;
+                const initialDraft = typeof launchCachedEventData.groupDraft === 'string' ? launchCachedEventData.groupDraft : '';
                 campaigns[launchTargetEventId] = {
                     originalName: launchCachedEventData.originalName,
                     name: launchCachedEventData.name,
@@ -1417,15 +1527,20 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     location: launchCachedEventData.location,
                     whatsappLink: launchCachedEventData.whatsappLink || "",
                     whatsappIntro: launchCachedEventData.whatsappIntro || "",
-                    timestamp: launchCachedEventData.timestamp || new Date().getTime(),
+                    timestamp: isFree ? 0 : (launchCachedEventData.timestamp || new Date().getTime()),
+                    isFree: isFree,
+                    groupDraft: initialDraft,
                     queue: selectedMilitants
                 };
+                if (initialDraft) {
+                    groupDraftMessages[launchTargetEventId] = initialDraft;
+                }
             } else {
-                if (!campaigns[launchTargetEventId].queue) campaigns[launchTargetEventId].queue = [];
-                let currentKeys = campaigns[launchTargetEventId].queue.map(q => getContactKey(q));
+                const qArr = getCampaignQueue(campaigns[launchTargetEventId]);
+                let currentKeys = qArr.map(q => getContactKey(q));
                 selectedMilitants.forEach(sm => {
                     if (!currentKeys.includes(getContactKey(sm))) {
-                        campaigns[launchTargetEventId].queue.push(sm);
+                        qArr.push(sm);
                     }
                 });
             }
@@ -1450,7 +1565,6 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 delete campaigns[eventId].actionPopulaireLink;
                 campaigns[eventId].whatsappLink = newWhatsapp;
                 campaigns[eventId].whatsappIntro = newWaIntro;
-                delete groupDraftMessages[eventId];
                 saveData();
                 alert("Modifications enregistrées pour les messages !");
                 renderCampaigns();
@@ -1563,8 +1677,11 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         }
 
         function updateIndividualMessageEdit(eventId, index, newText) {
-            if (!campaigns[eventId] || !campaigns[eventId].queue[index]) return;
-            campaigns[eventId].queue[index].message = newText;
+            const camp = campaigns[eventId];
+            if (!camp) return;
+            const q = getCampaignQueue(camp);
+            if (!q[index]) return;
+            q[index].message = newText;
             db.ref(`campaigns/${eventId}/queue/${index}/message`).set(newText);
         }
 
@@ -1696,7 +1813,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
         function getFilteredSortedQueue(eventId) {
             let camp = campaigns[eventId];
-            let queueList = camp?.queue || [];
+            let queueList = getCampaignQueue(camp);
             let currentFilter = activeCampaignFilters[eventId] || 'all';
             let currentSort = activeCampaignSorts[eventId] || 'name';
             let currentSearch = (campaignSearches[eventId] || '').toLowerCase();
@@ -1734,6 +1851,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
         function buildGroupMessageFromCategory(eventId, catKey) {
             const camp = campaigns[eventId] || {};
+            if (camp.isFree && !catKey) return '';
             const catObj = templates[catKey] || {};
             const catLabel = catObj.label || catKey || '';
             const list = Array.isArray(catObj.list) ? catObj.list : [];
@@ -1756,31 +1874,60 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             return buildDefaultMessageForType(catKey, catLabel, camp);
         }
 
+        function persistGroupDraft(eventId, text, catKey) {
+            groupDraftMessages[eventId] = text;
+            if (campaigns[eventId]) {
+                campaigns[eventId].groupDraft = text;
+                db.ref(`campaigns/${eventId}/groupDraft`).set(text);
+                if (catKey !== undefined) {
+                    groupSelectedCategories[eventId] = catKey;
+                    campaigns[eventId].groupCat = catKey;
+                    db.ref(`campaigns/${eventId}/groupCat`).set(catKey);
+                }
+            }
+        }
+
         function ensureGroupDraftMessage(eventId) {
-            if (!groupSelectedCategories[eventId] || !templates[groupSelectedCategories[eventId]]) {
+            const camp = campaigns[eventId];
+            if (camp && camp.groupCat && templates[camp.groupCat]) {
+                groupSelectedCategories[eventId] = camp.groupCat;
+            } else if (!groupSelectedCategories[eventId] || !templates[groupSelectedCategories[eventId]]) {
                 groupSelectedCategories[eventId] = getDefaultGroupCategoryKey();
             }
-            if (typeof groupDraftMessages[eventId] !== 'string') {
-                groupDraftMessages[eventId] = buildGroupMessageFromCategory(eventId, groupSelectedCategories[eventId]);
+
+            if (camp && typeof camp.groupDraft === 'string') {
+                groupDraftMessages[eventId] = camp.groupDraft;
+                return camp.groupDraft;
             }
-            return groupDraftMessages[eventId];
+            if (typeof groupDraftMessages[eventId] === 'string') {
+                return groupDraftMessages[eventId];
+            }
+
+            const initialText = (camp && camp.isFree)
+                ? ''
+                : buildGroupMessageFromCategory(eventId, groupSelectedCategories[eventId]);
+            groupDraftMessages[eventId] = initialText;
+            if (camp) {
+                camp.groupDraft = initialText;
+                db.ref(`campaigns/${eventId}/groupDraft`).set(initialText);
+            }
+            return initialText;
         }
 
         function onGroupCategoryChange(eventId, newCatKey) {
-            groupSelectedCategories[eventId] = newCatKey;
-            groupDraftMessages[eventId] = buildGroupMessageFromCategory(eventId, newCatKey);
+            const generated = buildGroupMessageFromCategory(eventId, newCatKey);
+            persistGroupDraft(eventId, generated, newCatKey);
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
-            if (ta) ta.value = groupDraftMessages[eventId];
+            if (ta) ta.value = generated;
         }
 
         function updateGroupDraftText(eventId, newText) {
-            groupDraftMessages[eventId] = newText;
+            persistGroupDraft(eventId, newText);
         }
 
         function generateGroupMessage(eventId, useAI = false) {
             const sel = document.getElementById(`group_cat_select_${eventId}`);
             const catKey = sel ? sel.value : (groupSelectedCategories[eventId] || getDefaultGroupCategoryKey());
-            groupSelectedCategories[eventId] = catKey;
 
             const catObj = templates[catKey] || {};
             const catLabel = catObj.label || catKey || 'Message';
@@ -1789,7 +1936,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             const waIntro = getWhatsappIntroTemplate(camp);
 
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
-            let currentText = ta ? ta.value : (groupDraftMessages[eventId] || '');
+            let currentText = ta ? ta.value : ensureGroupDraftMessage(eventId);
 
             if (!useAI || !currentText.trim()) {
                 currentText = buildGroupMessageFromCategory(eventId, catKey);
@@ -1805,14 +1952,14 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     whatsappIntro: waIntro
                 }).then((aiText) => {
                     const cleaned = applyWhatsappToMessage(aiText, waLink, waIntro);
-                    groupDraftMessages[eventId] = cleaned;
+                    persistGroupDraft(eventId, cleaned, catKey);
                     const box = document.getElementById(`group_msg_editor_${eventId}`);
                     if (box) box.value = cleaned;
                 });
                 return;
             }
 
-            groupDraftMessages[eventId] = currentText;
+            persistGroupDraft(eventId, currentText, catKey);
             if (ta) ta.value = currentText;
         }
 
@@ -1826,6 +1973,23 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 return true;
             }
             return false;
+        }
+
+        function recordContactSendAction(eventId, queueList, realIndex, channel, msgText, nowObj) {
+            const item = queueList[realIndex];
+            if (!item) return;
+            const d = nowObj || new Date();
+            const dateStr = d.toLocaleDateString('fr-FR') + ' à ' + d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+            const cleanMsg = String(msgText || item.message || '').trim();
+            if (cleanMsg && !item.message) {
+                item.message = cleanMsg;
+            }
+            const list = normalizeHistoryList(item);
+            list.push({ date: dateStr, type: channel, message: cleanMsg });
+            item.history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
+            item.sentAt = `${dateStr} [${channel}]`;
+            item.lastSentTimestamp = d.getTime();
+            item.status = 'En attente de réponse';
         }
 
         function sendGroupSmsNative(eventId) {
@@ -1842,21 +2006,16 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             }
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             const groupMsg = stripPersonalizationTags(ta ? ta.value : ensureGroupDraftMessage(eventId));
-            groupDraftMessages[eventId] = groupMsg;
+            persistGroupDraft(eventId, groupMsg);
 
             const now = new Date();
-            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             smsTargets.forEach(item => {
                 const idx = queueList.indexOf(item);
                 if (idx === -1) return;
-                const list = normalizeHistoryList(queueList[idx]);
-                list.push({ date: dateStr, type: 'SMS groupé', message: groupMsg });
-                queueList[idx].history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
-                queueList[idx].sentAt = `${dateStr} [SMS groupé]`;
-                queueList[idx].lastSentTimestamp = now.getTime();
-                if (queueList[idx].status === 'À contacter') queueList[idx].status = 'En attente de réponse';
+                recordContactSendAction(eventId, queueList, idx, 'SMS groupé', groupMsg, now);
             });
             saveData();
+            renderCampaigns();
             window.open(`sms:${phones.join(',')}?body=${encodeURIComponent(groupMsg)}`, '_blank');
         }
 
@@ -1876,27 +2035,43 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             const camp = campaigns[eventId];
             const ta = document.getElementById(`group_msg_editor_${eventId}`);
             const groupMsg = stripPersonalizationTags(ta ? ta.value : ensureGroupDraftMessage(eventId));
+            persistGroupDraft(eventId, groupMsg);
             const subject = encodeURIComponent(camp?.name || 'Action militante');
             const body = encodeURIComponent(groupMsg || stripPersonalizationTags(filtered[0]?.message || ""));
 
             const now = new Date();
-            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             mailTargets.forEach(item => {
                 const idx = queueList.indexOf(item);
                 if (idx === -1) return;
                 const msgLogged = stripPersonalizationTags(item.message || '') || groupMsg;
-                const list = normalizeHistoryList(queueList[idx]);
-                list.push({ date: dateStr, type: 'Mail', message: msgLogged });
-                queueList[idx].history = list.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
-                queueList[idx].sentAt = `${dateStr} [Mail]`;
-                queueList[idx].lastSentTimestamp = now.getTime();
-                if (queueList[idx].status === 'À contacter') queueList[idx].status = 'En attente de réponse';
+                recordContactSendAction(eventId, queueList, idx, 'Mail', msgLogged, now);
             });
             saveData();
+            renderCampaigns();
             window.location.href = `mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${subject}&body=${body}`;
         }
 
+        function stopSmsGateBatch() {
+            smsGateAbortRequested = true;
+        }
+
+        function updateSmsGateProgressBanner(eventId, text, showStop = true) {
+            const box = document.getElementById(`smsgate_progress_${eventId}`);
+            if (!box) return;
+            if (!text) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.style.display = 'flex';
+            box.innerHTML = `<span style="flex:1;">${escapeHtmlAttr(text)}</span>${showStop ? `<button type="button" onclick="stopSmsGateBatch()" class="btn-secondary" style="width:auto; padding:4px 10px; font-size:0.75rem; background:var(--danger);">⏹ Arrêter</button>` : ''}`;
+        }
+
         async function sendGroupPersonalizedViaSmsGate(eventId) {
+            if (smsGateRunningEventId) {
+                alert("Un envoi SMSGate est déjà en cours.");
+                return;
+            }
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
             const smsTargets = filtered.filter(i => {
                 if (!cleanPhone(i.phone)) return false;
@@ -1918,64 +2093,77 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 return;
             }
 
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
-
             const groupTa = document.getElementById(`group_msg_editor_${eventId}`);
             const groupBaseMsg = stripPersonalizationTags(groupTa ? groupTa.value : ensureGroupDraftMessage(eventId));
+            persistGroupDraft(eventId, groupBaseMsg);
+
+            smsGateRunningEventId = eventId;
+            smsGateAbortRequested = false;
+            suppressCampaignsRender = true;
 
             let remoteSentCount = 0;
             let errorDetails = [];
 
-            for (let i = 0; i < smsTargets.length; i++) {
-                const item = smsTargets[i];
-                const realIndex = queueList.indexOf(item);
-                let msg = stripPersonalizationTags(item.message || '');
-                if (!msg) {
-                    msg = groupBaseMsg || buildDefaultMessageForType('groupe_info', 'Message groupe', camp);
-                    msg = applyWhatsappToMessage(msg, waLink, waIntro);
-                    queueList[realIndex].message = msg;
-                }
+            try {
+                for (let i = 0; i < smsTargets.length; i++) {
+                    if (smsGateAbortRequested) break;
+                    const item = smsTargets[i];
+                    const realIndex = queueList.indexOf(item);
+                    if (realIndex === -1) continue;
 
-                try {
-                    const resp = await fetch(gateUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            phone: cleanPhone(item.phone),
-                            message: msg,
-                            campaign: camp.name
-                        })
-                    });
-                    const respText = await resp.text();
-                    if (!resp.ok) {
-                        errorDetails.push(`${cleanPhone(item.phone)} : HTTP ${resp.status} (${respText.slice(0, 120)})`);
-                    } else {
-                        remoteSentCount++;
-                        const histList = normalizeHistoryList(queueList[realIndex]);
-                        histList.push({ date: dateStr, type: 'SMSGate', message: msg });
-                        queueList[realIndex].history = histList.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
-                        queueList[realIndex].sentAt = `${dateStr} [SMSGate]`;
-                        queueList[realIndex].lastSentTimestamp = now.getTime();
-                        if (queueList[realIndex].status === 'À contacter') {
-                            queueList[realIndex].status = 'En attente de réponse';
-                        }
+                    const contactLabel = [item.name, item.lastname].filter(Boolean).join(' ') || cleanPhone(item.phone);
+                    updateSmsGateProgressBanner(eventId, `📡 Envoi SMSGate (${i + 1}/${smsTargets.length}) : ${contactLabel}...`, true);
+
+                    let msg = stripPersonalizationTags(item.message || '');
+                    if (!msg) {
+                        msg = groupBaseMsg || (camp.isFree ? '' : buildDefaultMessageForType('groupe_info', 'Message groupe', camp));
+                        msg = applyWhatsappToMessage(msg, waLink, waIntro);
                     }
-                } catch (e) {
-                    errorDetails.push(`${cleanPhone(item.phone)} : ${e.message}`);
-                }
+                    if (!msg) {
+                        errorDetails.push(`${contactLabel} : message vide`);
+                        continue;
+                    }
 
-                if (i < smsTargets.length - 1) {
-                    const isBatchBreak = ((i + 1) % gateCfg.batchSize === 0);
-                    const waitMs = isBatchBreak ? gateCfg.pauseSec * 1000 : gateCfg.delaySec * 1000;
-                    await sleepMs(waitMs);
+                    try {
+                        const resp = await fetch(gateUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                phone: cleanPhone(item.phone),
+                                message: msg,
+                                campaign: camp.name
+                            })
+                        });
+                        const respText = await resp.text();
+                        if (!resp.ok) {
+                            errorDetails.push(`${cleanPhone(item.phone)} : HTTP ${resp.status} (${respText.slice(0, 120)})`);
+                        } else {
+                            remoteSentCount++;
+                            queueList[realIndex].message = msg;
+                            recordContactSendAction(eventId, queueList, realIndex, 'SMSGate', msg, new Date());
+                            await db.ref(`campaigns/${eventId}/queue/${realIndex}`).set(queueList[realIndex]);
+                        }
+                    } catch (e) {
+                        errorDetails.push(`${cleanPhone(item.phone)} : ${e.message}`);
+                    }
+
+                    if (i < smsTargets.length - 1 && !smsGateAbortRequested) {
+                        const isBatchBreak = ((i + 1) % gateCfg.batchSize === 0);
+                        const waitMs = isBatchBreak ? gateCfg.pauseSec * 1000 : gateCfg.delaySec * 1000;
+                        await sleepMs(waitMs);
+                    }
                 }
+            } finally {
+                smsGateRunningEventId = null;
+                suppressCampaignsRender = false;
+                saveData();
+                renderCampaigns();
             }
 
-            saveData();
-            renderCampaigns();
-            if (errorDetails.length > 0) {
-                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate.\nErreurs :\n- ${errorDetails.join('\n- ')}`);
+            if (smsGateAbortRequested) {
+                alert(`Envoi interrompu : ${remoteSentCount}/${smsTargets.length} SMS transmis et enregistrés en 'En attente'.`);
+            } else if (errorDetails.length > 0) {
+                alert(`${remoteSentCount}/${smsTargets.length} SMS transmis via SMSGate (statuts & historiques mis à jour).\nErreurs :\n- ${errorDetails.join('\n- ')}`);
             } else {
                 alert(`${remoteSentCount}/${smsTargets.length} SMS transmis avec succès via SMSGate !`);
             }
@@ -2009,18 +2197,20 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             const now = new Date().getTime();
             let sortOrder = document.getElementById('campaign-sort-order')?.value || 'asc';
 
-            let campEntries = Object.entries(campaigns).map(([id, camp]) => {
+            let campEntries = Object.entries(campaigns).filter(([, c]) => !!c).map(([id, camp]) => {
                 let isPast = false;
                 let evTimestamp = camp.timestamp || 0;
 
-                if (evTimestamp > 0 && evTimestamp < now) {
-                    isPast = true;
-                } else if (camp.rawDate) {
-                    let parts = camp.rawDate.split('/');
-                    if (parts.length === 3) {
-                        let evDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-                        evTimestamp = evDate.getTime();
-                        if (evDate.getTime() < now) isPast = true;
+                if (!camp.isFree) {
+                    if (evTimestamp > 0 && evTimestamp < now) {
+                        isPast = true;
+                    } else if (camp.rawDate) {
+                        let parts = camp.rawDate.split('/');
+                        if (parts.length === 3) {
+                            let evDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+                            evTimestamp = evDate.getTime();
+                            if (evDate.getTime() < now) isPast = true;
+                        }
                     }
                 }
                 return { id, camp, isPast, timestamp: evTimestamp };
@@ -2038,7 +2228,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 count++;
 
                 let stats = { oui: 0, non: 0, peutetre: 0, attente: 0, contacter: 0 };
-                let queueList = camp.queue || [];
+                let queueList = getCampaignQueue(camp);
                 queueList.forEach(item => {
                     if (item.status === 'Participe') stats.oui++;
                     else if (item.status === 'Refus') stats.non++;
@@ -2084,6 +2274,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                                 <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:#718096;">📲 SMS natif</button>
                                 <button onclick="sendGroupMailNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
                             </div>
+                            <div id="smsgate_progress_${eventId}" style="display:none; align-items:center; gap:8px; margin-top:8px; padding:8px 10px; background:#ede9fe; border:1px solid #c4b5fd; border-radius:6px; font-size:0.8rem; color:#4c1d95; font-weight:600;"></div>
                         </div>`;
 
                     filtered.forEach((item) => {
@@ -2215,22 +2406,19 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         }
 
         function markAsSent(eventId, index, channel = 'SMS') {
+            const camp = campaigns[eventId];
+            if (!camp) return;
+            const q = getCampaignQueue(camp);
+            const item = q[index];
+            if (!item) return;
+
             const editorEl = document.getElementById(`msg_editor_${eventId}_${index}`);
-            if (editorEl && campaigns[eventId]?.queue[index]) {
-                campaigns[eventId].queue[index].message = editorEl.value;
+            if (editorEl) {
+                item.message = editorEl.value;
             }
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
-            const item = campaigns[eventId].queue[index];
-
-            item.sentAt = `${dateStr} [${channel}]`;
-            item.lastSentTimestamp = now.getTime();
-            const histList = normalizeHistoryList(item);
-            histList.push({ date: dateStr, type: channel, message: item.message || "" });
-            item.history = histList.map(h => ({ date: `${h.date} [${h.type}]`, type: h.type, message: h.message }));
-
-            if (item.status === 'À contacter') item.status = 'En attente de réponse';
+            recordContactSendAction(eventId, q, index, channel, item.message || "", new Date());
             saveData();
+            renderCampaigns();
         }
 
         function getStatusLabelShort(status) {
