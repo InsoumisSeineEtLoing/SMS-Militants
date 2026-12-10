@@ -1283,10 +1283,47 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             container.innerHTML = html;
         }
 
+        function computeCampaignTiming(camp, nowTs) {
+            const now = nowTs || new Date().getTime();
+            if (!camp || camp.isFree) return { isPast: false, timestamp: 0 };
+            let evTimestamp = Number(camp.timestamp) || 0;
+            let isPast = false;
+            if (evTimestamp > 0) {
+                isPast = evTimestamp < now;
+            } else if (camp.rawDate && typeof camp.rawDate === 'string') {
+                const parts = camp.rawDate.split('/');
+                if (parts.length === 3) {
+                    const evDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}T23:59:59`);
+                    if (!isNaN(evDate.getTime())) {
+                        evTimestamp = evDate.getTime();
+                        isPast = evTimestamp < now;
+                    }
+                }
+            } else if (camp.date && typeof camp.date === 'string') {
+                const m = camp.date.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+                if (m) {
+                    const evDate = new Date(`${m[3]}-${m[2]}-${m[1]}T23:59:59`);
+                    if (!isNaN(evDate.getTime())) {
+                        evTimestamp = evDate.getTime();
+                        isPast = evTimestamp < now;
+                    }
+                }
+            }
+            return { isPast, timestamp: evTimestamp };
+        }
+
         function goToCampaign(eventId) {
-            switchView('campaigns');
+            const camp = campaigns[eventId];
+            if (camp) {
+                const { isPast } = computeCampaignTiming(camp);
+                currentCampTab = isPast ? 'past' : 'current';
+                const tabCur = document.getElementById('tab-camp-current');
+                const tabPast = document.getElementById('tab-camp-past');
+                if (tabCur) tabCur.className = !isPast ? 'active' : '';
+                if (tabPast) tabPast.className = isPast ? 'active' : '';
+            }
             expandedCampaigns[eventId] = true;
-            renderCampaigns();
+            switchView('campaigns');
         }
 
         function toggleFreeCampaignCreator(forceState) {
@@ -1595,10 +1632,23 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         }
 
         function normalizeHistoryList(item) {
-            if (Array.isArray(item.history) && item.history.length > 0) {
-                return item.history.map(h => {
-                    let type = h.type || '';
-                    let rawDate = h.date || '';
+            if (!item) return [];
+            const rawHist = Array.isArray(item.history)
+                ? item.history
+                : (item.history && typeof item.history === 'object' ? Object.values(item.history) : []);
+            const cleanedHist = rawHist.filter(h => h !== null && h !== undefined);
+            if (cleanedHist.length > 0) {
+                return cleanedHist.map(h => {
+                    if (typeof h === 'string') {
+                        const m = h.match(/\[([^\]]+)\]/);
+                        return {
+                            date: h.replace(/\s*\[[^\]]+\]\s*/g, ' ').trim(),
+                            type: m ? m[1] : 'SMS',
+                            message: ''
+                        };
+                    }
+                    let type = String(h.type || '');
+                    let rawDate = String(h.date || '');
                     if (!type) {
                         const m = rawDate.match(/\[([^\]]+)\]/);
                         if (m) type = m[1];
@@ -1607,7 +1657,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     return {
                         date: cleanDate,
                         type: type || 'SMS',
-                        message: h.message || ''
+                        message: String(h.message || '')
                     };
                 });
             }
@@ -1616,7 +1666,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 return [{
                     date: String(item.sentAt).replace(/\s*\[[^\]]+\]\s*/g, ' ').trim(),
                     type: m ? m[1] : 'SMS',
-                    message: item.message || ''
+                    message: String(item.message || '')
                 }];
             }
             return [];
@@ -1992,13 +2042,38 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             item.status = 'En attente de réponse';
         }
 
+        function getGroupSendTargetStatus(eventId) {
+            return groupSendTargetStatus[eventId] || 'À contacter';
+        }
+
+        function getGroupTargetedContacts(eventId, queueList, filtered) {
+            const targetStatus = getGroupSendTargetStatus(eventId);
+            const pool = Array.isArray(filtered) ? filtered : (queueList || []);
+            return pool.filter(item => {
+                if (!item) return false;
+                if (targetStatus === '__all__') return true;
+                return (item.status || 'À contacter') === targetStatus;
+            });
+        }
+
+        function updateGroupTargetedCountLabel(eventId) {
+            const { queueList, filtered } = getFilteredSortedQueue(eventId);
+            const targeted = getGroupTargetedContacts(eventId, queueList, filtered);
+            const lbl = document.getElementById(`group_target_count_${eventId}`);
+            if (lbl) {
+                lbl.textContent = `(${targeted.length} ciblé${targeted.length > 1 ? 's' : ''})`;
+            }
+        }
+
+        function onGroupSendStatusChange(eventId, newStatus) {
+            groupSendTargetStatus[eventId] = newStatus;
+            updateGroupTargetedCountLabel(eventId);
+        }
+
         function sendGroupSmsNative(eventId) {
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const smsTargets = filtered.filter(i => {
-                if (!cleanPhone(i.phone)) return false;
-                if (i.status === 'Participe' || i.status === 'Refus') return false;
-                return true;
-            });
+            const statusTargets = getGroupTargetedContacts(eventId, queueList, filtered);
+            const smsTargets = statusTargets.filter(i => !!cleanPhone(i.phone));
             const phones = smsTargets.map(i => cleanPhone(i.phone));
             if (!phones.length) {
                 alert("Aucun contact éligible au SMS groupé (les statuts 'Oui' et 'Non' sont exclus, ou aucun numéro trouvé).");
@@ -2021,9 +2096,9 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
         function sendGroupMailNative(eventId) {
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const mailTargets = filtered.filter(i => {
+            const statusTargets = getGroupTargetedContacts(eventId, queueList, filtered);
+            const mailTargets = statusTargets.filter(i => {
                 if (!(i.email || '').trim()) return false;
-                if (i.status === 'Participe' || i.status === 'Refus') return false;
                 if (hasAlreadyReceivedSms(i)) return false;
                 return true;
             });
@@ -2073,11 +2148,8 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 return;
             }
             const { queueList, filtered } = getFilteredSortedQueue(eventId);
-            const smsTargets = filtered.filter(i => {
-                if (!cleanPhone(i.phone)) return false;
-                if (i.status === 'Participe' || i.status === 'Refus') return false;
-                return true;
-            });
+            const statusTargets = getGroupTargetedContacts(eventId, queueList, filtered);
+            const smsTargets = statusTargets.filter(i => !!cleanPhone(i.phone));
             if (!smsTargets.length) {
                 alert("Aucun contact éligible via SMSGate (les statuts 'Oui' et 'Non' sont exclus, ou aucun numéro trouvé).");
                 return;
@@ -2197,22 +2269,8 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             const now = new Date().getTime();
             let sortOrder = document.getElementById('campaign-sort-order')?.value || 'asc';
 
-            let campEntries = Object.entries(campaigns).filter(([, c]) => !!c).map(([id, camp]) => {
-                let isPast = false;
-                let evTimestamp = camp.timestamp || 0;
-
-                if (!camp.isFree) {
-                    if (evTimestamp > 0 && evTimestamp < now) {
-                        isPast = true;
-                    } else if (camp.rawDate) {
-                        let parts = camp.rawDate.split('/');
-                        if (parts.length === 3) {
-                            let evDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-                            evTimestamp = evDate.getTime();
-                            if (evDate.getTime() < now) isPast = true;
-                        }
-                    }
-                }
+            let campEntries = Object.entries(campaigns).filter(([, c]) => !!c && typeof c === 'object').map(([id, camp]) => {
+                const { isPast, timestamp: evTimestamp } = computeCampaignTiming(camp, now);
                 return { id, camp, isPast, timestamp: evTimestamp };
             });
 
@@ -2221,129 +2279,156 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             });
 
             let count = 0;
+            let renderedCardsHtml = '';
 
             campEntries.forEach(({ id: eventId, camp, isPast }) => {
                 if (currentCampTab === 'current' && isPast) return;
                 if (currentCampTab === 'past' && !isPast) return;
                 count++;
 
-                let stats = { oui: 0, non: 0, peutetre: 0, attente: 0, contacter: 0 };
-                let queueList = getCampaignQueue(camp);
-                queueList.forEach(item => {
-                    if (item.status === 'Participe') stats.oui++;
-                    else if (item.status === 'Refus') stats.non++;
-                    else if (item.status === 'Peut-être') stats.peutetre++;
-                    else if (item.status === 'En attente de réponse') stats.attente++;
-                    else stats.contacter++;
-                });
-
-                let displayTitle = camp.originalName || camp.name;
-                let isExpanded = !!expandedCampaigns[eventId];
-                let currentFilter = activeCampaignFilters[eventId] || 'all';
-                let currentSort = activeCampaignSorts[eventId] || 'name';
-
-                const { filtered } = getFilteredSortedQueue(eventId);
-                let queueHtml = '';
-                let groupComposerHtml = '';
-                let detailsBlockHtml = '';
-
-                if (isExpanded) {
-                    const currentGroupText = ensureGroupDraftMessage(eventId);
-                    const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
-                    const currentWaLink = getWhatsappLink(camp);
-                    const currentWaIntro = String(camp.whatsappIntro || '');
-                    let groupCatOptions = '';
-                    for (let cat in templates) {
-                        let cLabel = templates[cat]?.label || cat;
-                        groupCatOptions += `<option value="${cat}" ${selectedGroupCat === cat ? 'selected' : ''}>${escapeHtmlAttr(cLabel)}</option>`;
-                    }
-
-                    groupComposerHtml = `
-                        <div class="group-composer-box">
-                            <div class="group-composer-header">
-                                <span class="group-composer-title">📡 Envoi groupé (${filtered.length} ciblés)</span>
-                            </div>
-                            <textarea id="group_msg_editor_${eventId}" class="msg-editor-textarea" placeholder="Message groupé..." oninput="updateGroupDraftText('${eventId}', this.value)">${escapeHtmlAttr(currentGroupText)}</textarea>
-                            <div style="display:flex; gap:5px; margin-bottom:8px;">
-                                <select id="group_cat_select_${eventId}" onchange="onGroupCategoryChange('${eventId}', this.value)" style="margin-bottom:0; font-size:0.8rem; background:#fff;">${groupCatOptions}</select>
-                                <button onclick="generateGroupMessage('${eventId}', false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
-                                <button onclick="generateGroupMessage('${eventId}', true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#6b46c1;">✨ Corriger IA</button>
-                            </div>
-                            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                                <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:8px 14px; font-size:0.82rem; background:var(--purple);">📡 Envoyer SMS via SMSGate</button>
-                                <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:#718096;">📲 SMS natif</button>
-                                <button onclick="sendGroupMailNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
-                            </div>
-                            <div id="smsgate_progress_${eventId}" style="display:none; align-items:center; gap:8px; margin-top:8px; padding:8px 10px; background:#ede9fe; border:1px solid #c4b5fd; border-radius:6px; font-size:0.8rem; color:#4c1d95; font-weight:600;"></div>
-                        </div>`;
-
-                    filtered.forEach((item) => {
-                        let realIndex = queueList.indexOf(item);
-                        queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
+                try {
+                    let stats = { oui: 0, non: 0, peutetre: 0, attente: 0, contacter: 0 };
+                    let queueList = getCampaignQueue(camp);
+                    queueList.forEach(item => {
+                        if (!item) return;
+                        if (item.status === 'Participe') stats.oui++;
+                        else if (item.status === 'Refus') stats.non++;
+                        else if (item.status === 'Peut-être') stats.peutetre++;
+                        else if (item.status === 'En attente de réponse') stats.attente++;
+                        else stats.contacter++;
                     });
 
-                    detailsBlockHtml = `
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
-                            <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
-                            <input type="text" id="camp_name_${eventId}" value="${escapeHtmlAttr(camp.name)}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
-                            <div style="display:flex; gap:10px; margin-bottom:6px;">
-                                <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${escapeHtmlAttr(camp.date)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
-                                <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${escapeHtmlAttr(camp.location || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                    let displayTitle = camp.originalName || camp.name || 'Campagne sans titre';
+                    let isExpanded = !!expandedCampaigns[eventId];
+                    let currentFilter = activeCampaignFilters[eventId] || 'all';
+                    let currentSort = activeCampaignSorts[eventId] || 'name';
+
+                    const { filtered } = getFilteredSortedQueue(eventId);
+                    let queueHtml = '';
+                    let groupComposerHtml = '';
+                    let detailsBlockHtml = '';
+
+                    if (isExpanded) {
+                        const currentGroupText = ensureGroupDraftMessage(eventId);
+                        const selectedGroupCat = groupSelectedCategories[eventId] || getDefaultGroupCategoryKey();
+                        const currentWaLink = getWhatsappLink(camp);
+                        const currentWaIntro = String(camp.whatsappIntro || '');
+                        let groupCatOptions = '';
+                        for (let cat in templates) {
+                            let cLabel = templates[cat]?.label || cat;
+                            groupCatOptions += `<option value="${cat}" ${selectedGroupCat === cat ? 'selected' : ''}>${escapeHtmlAttr(cLabel)}</option>`;
+                        }
+
+                        const selectedSendStatus = getGroupSendTargetStatus(eventId);
+                        const initialTargetedContacts = getGroupTargetedContacts(eventId, queueList, filtered);
+                        const sendStatusOptions = [
+                            { val: 'À contacter', label: 'À contacter' },
+                            { val: 'En attente de réponse', label: 'En attente de réponse' },
+                            { val: 'Peut-être', label: 'Peut-être' },
+                            { val: 'Participe', label: 'Participe (Oui)' },
+                            { val: 'Refus', label: 'Refus (Non)' },
+                            { val: '__all__', label: 'Tous les statuts' }
+                        ].map(opt => `<option value="${opt.val}" ${selectedSendStatus === opt.val ? 'selected' : ''}>${opt.label}</option>`).join('');
+
+                        groupComposerHtml = `
+                            <div class="group-composer-box">
+                                <div class="group-composer-header">
+                                    <span class="group-composer-title">📡 Envoi groupé <span id="group_target_count_${eventId}">(${initialTargetedContacts.length} ciblé${initialTargetedContacts.length > 1 ? 's' : ''})</span></span>
+                                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                        <label for="group_send_status_${eventId}" style="margin:0; font-size:0.8rem; color:#44337a; font-weight:700;">Envoyer à :</label>
+                                        <select id="group_send_status_${eventId}" onchange="onGroupSendStatusChange('${eventId}', this.value)" style="width:auto; margin-bottom:0; font-size:0.8rem; padding:4px 8px; background:#fff; border-color:#9f7aea; font-weight:600;">${sendStatusOptions}</select>
+                                    </div>
+                                </div>
+                                <textarea id="group_msg_editor_${eventId}" class="msg-editor-textarea" placeholder="Message groupé..." oninput="updateGroupDraftText('${eventId}', this.value)">${escapeHtmlAttr(currentGroupText)}</textarea>
+                                <div style="display:flex; gap:5px; margin-bottom:8px;">
+                                    <select id="group_cat_select_${eventId}" onchange="onGroupCategoryChange('${eventId}', this.value)" style="margin-bottom:0; font-size:0.8rem; background:#fff;">${groupCatOptions}</select>
+                                    <button onclick="generateGroupMessage('${eventId}', false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
+                                    <button onclick="generateGroupMessage('${eventId}', true)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#6b46c1;">✨ Corriger IA</button>
+                                </div>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                                    <button onclick="sendGroupPersonalizedViaSmsGate('${eventId}')" style="width:auto; padding:8px 14px; font-size:0.82rem; background:var(--purple);">📡 Envoyer SMS via SMSGate</button>
+                                    <button onclick="sendGroupSmsNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:#718096;">📲 SMS natif</button>
+                                    <button onclick="sendGroupMailNative('${eventId}')" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.74rem; background:var(--info);">✉️ Mail groupé (CCI)</button>
+                                </div>
+                                <div id="smsgate_progress_${eventId}" style="display:none; align-items:center; gap:8px; margin-top:8px; padding:8px 10px; background:#ede9fe; border:1px solid #c4b5fd; border-radius:6px; font-size:0.8rem; color:#4c1d95; font-weight:600;"></div>
+                            </div>`;
+
+                        filtered.forEach((item) => {
+                            let realIndex = queueList.indexOf(item);
+                            queueHtml += renderMilitantCardHtml(eventId, item, realIndex);
+                        });
+
+                        detailsBlockHtml = `
+                            <div style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 12px;">
+                                <label style="font-size:0.75rem; color:var(--gray);">Personnaliser les infos pour les messages :</label>
+                                <input type="text" id="camp_name_${eventId}" value="${escapeHtmlAttr(camp.name || '')}" placeholder="Nom pour message" style="margin-bottom:6px; font-size:0.85rem; background:#fff;">
+                                <div style="display:flex; gap:10px; margin-bottom:6px;">
+                                    <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Date :</label><input type="text" id="camp_date_${eventId}" value="${escapeHtmlAttr(camp.date || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                                    <div style="flex:1;"><label style="font-size:0.7rem; color:var(--gray);">Lieu :</label><input type="text" id="camp_loc_${eventId}" value="${escapeHtmlAttr(camp.location || '')}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                                </div>
+                                <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Boucle Whatsapp :</label><input type="text" id="camp_wa_${eventId}" value="${escapeHtmlAttr(currentWaLink)}" placeholder="https://chat.whatsapp.com/..." style="margin-bottom:6px; font-size:0.8rem; background:#fff;"></div>
+                                <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Texte d'intro du lien :</label><input type="text" id="camp_wa_intro_${eventId}" value="${escapeHtmlAttr(currentWaIntro)}" placeholder="${escapeHtmlAttr(DEFAULT_WA_INTRO)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
+                                <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
+                            </div>`;
+                    }
+
+                    renderedCardsHtml += `
+                        <div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="toggleCampaignAccordion('${eventId}')">
+                                <div>
+                                    <h3 style="margin:0; color:var(--primary-dark); font-size:1.1rem;">${escapeHtmlAttr(displayTitle)} ${isExpanded ? '▲' : '▼'}</h3>
+                                    <div style="font-size:0.85rem; color:var(--gray); margin-top:2px; font-weight: 600;">📅 ${escapeHtmlAttr(camp.date || '')}</div>
+                                    <div style="font-size:0.8rem; color:var(--gray);">📍 ${escapeHtmlAttr(camp.location || 'Lieu non spécifié')}</div>
+                                </div>
+                                <span class="tag ${isPast ? 'bg-gray' : 'bg-success'}" style="font-size:0.75rem; padding:5px 10px;">${isPast ? 'Passée' : 'En cours'}</span>
                             </div>
-                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Lien Boucle Whatsapp :</label><input type="text" id="camp_wa_${eventId}" value="${escapeHtmlAttr(currentWaLink)}" placeholder="https://chat.whatsapp.com/..." style="margin-bottom:6px; font-size:0.8rem; background:#fff;"></div>
-                            <div style="margin-bottom:6px;"><label style="font-size:0.7rem; color:var(--gray);">Texte d'intro du lien :</label><input type="text" id="camp_wa_intro_${eventId}" value="${escapeHtmlAttr(currentWaIntro)}" placeholder="${escapeHtmlAttr(DEFAULT_WA_INTRO)}" style="margin-bottom:0; font-size:0.8rem; background:#fff;"></div>
-                            <button onclick="saveCampaignDetails('${eventId}')" class="btn-secondary" style="padding: 4px; font-size: 0.75rem; background: var(--info);">💾 Enregistrer les modifications</button>
+
+                            <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:5px;">
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'all')" style="background:${currentFilter==='all'?'#cbd5e0':'#edf2f7'};">📋 Total : ${queueList.length}</span>
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Participe')" style="background:${currentFilter==='Participe'?'#b2f5ea':'#e6fffa'}; color:#00796b;">✅ Oui : ${stats.oui}</span>
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Peut-être')" style="background:${currentFilter==='Peut-être'?'#e9d8fd':'#f3e8ff'}; color:#805ad5;">🤔 Peut-être : ${stats.peutetre}</span>
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Refus')" style="background:${currentFilter==='Refus'?'#fed7d7':'#ffebee'}; color:#c62828;">❌ Non : ${stats.non}</span>
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'En attente de réponse')" style="background:${currentFilter==='En attente de réponse'?'#fefcbf':'#fff9c4'}; color:#fbc02d;">⏳ En attente : ${stats.attente}</span>
+                                <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'À contacter')" style="background:${currentFilter==='À contacter'?'#cbd5e0':'#edf2f7'}; color:#4a5568;">🔄 À contacter : ${stats.contacter}</span>
+                            </div>
+
+                            ${isExpanded ? `
+                                <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
+                                    ${detailsBlockHtml}
+                                    ${groupComposerHtml}
+
+                                    <div style="margin-bottom: 12px;">
+                                        <input type="text" placeholder="🔍 Rechercher un contact dans cette campagne..." value="${escapeHtmlAttr(campaignSearches[eventId] || '')}" oninput="updateCampaignSearch('${eventId}', this.value)" style="margin-bottom:0; font-size:0.85rem; background:#fff;">
+                                    </div>
+
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+                                        <div style="display:flex; gap:10px;">
+                                            <button onclick="openAddMilitantsToCampaign('${eventId}')" class="btn-secondary" style="font-size:0.75rem; padding:6px 10px; background:var(--info); width:auto;">➕ Ajouter des contacts</button>
+                                            <button onclick="deleteCampaign('${eventId}')" class="delete-btn" style="font-size:0.75rem;">Supprimer campagne</button>
+                                        </div>
+                                        <div style="display:flex; align-items:center; gap:5px;">
+                                            <label style="font-size:0.75rem; margin:0;">Trier contacts :</label>
+                                            <select onchange="sortCampaignQueue('${eventId}', this.value)" style="width:auto; margin-bottom:0; font-size:0.75rem; background:#fff; padding:4px;">
+                                                <option value="name" ${currentSort==='name'?'selected':''}>Par prénom</option>
+                                                <option value="status" ${currentSort==='status'?'selected':''}>Par statut</option>
+                                                <option value="sent" ${currentSort==='sent'?'selected':''}>Par date d'envoi</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div id="queue_container_${eventId}">${queueHtml || '<p style="font-size:0.85rem; color:var(--gray);">Aucun contact ne correspond à la recherche/filtre.</p>'}</div>
+                                </div>
+                            ` : ''}
+                        </div>`;
+                } catch (err) {
+                    console.error("Erreur rendu campagne", eventId, err);
+                    renderedCardsHtml += `
+                        <div style="background:#fff5f5; border:1px solid #feb2b2; border-radius:8px; padding:12px; margin-bottom:12px;">
+                            <strong>${escapeHtmlAttr(camp.originalName || camp.name || eventId)}</strong>
+                            <div style="font-size:0.8rem; color:#c53030; margin-top:4px;">Erreur d'affichage : ${escapeHtmlAttr(err.message)}</div>
                         </div>`;
                 }
-
-                container.innerHTML += `
-                    <div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="toggleCampaignAccordion('${eventId}')">
-                            <div>
-                                <h3 style="margin:0; color:var(--primary-dark); font-size:1.1rem;">${escapeHtmlAttr(displayTitle)} ${isExpanded ? '▲' : '▼'}</h3>
-                                <div style="font-size:0.85rem; color:var(--gray); margin-top:2px; font-weight: 600;">📅 ${escapeHtmlAttr(camp.date)}</div>
-                                <div style="font-size:0.8rem; color:var(--gray);">📍 ${escapeHtmlAttr(camp.location || 'Lieu non spécifié')}</div>
-                            </div>
-                            <span class="tag ${isPast ? 'bg-gray' : 'bg-success'}" style="font-size:0.75rem; padding:5px 10px;">${isPast ? 'Passée' : 'En cours'}</span>
-                        </div>
-
-                        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:5px;">
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'all')" style="background:${currentFilter==='all'?'#cbd5e0':'#edf2f7'};">📋 Total : ${queueList.length}</span>
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Participe')" style="background:${currentFilter==='Participe'?'#b2f5ea':'#e6fffa'}; color:#00796b;">✅ Oui : ${stats.oui}</span>
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Peut-être')" style="background:${currentFilter==='Peut-être'?'#e9d8fd':'#f3e8ff'}; color:#805ad5;">🤔 Peut-être : ${stats.peutetre}</span>
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'Refus')" style="background:${currentFilter==='Refus'?'#fed7d7':'#ffebee'}; color:#c62828;">❌ Non : ${stats.non}</span>
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'En attente de réponse')" style="background:${currentFilter==='En attente de réponse'?'#fefcbf':'#fff9c4'}; color:#fbc02d;">⏳ En attente : ${stats.attente}</span>
-                            <span class="stats-badge" onclick="filterCampaignStatus('${eventId}', 'À contacter')" style="background:${currentFilter==='À contacter'?'#cbd5e0':'#edf2f7'}; color:#4a5568;">🔄 À contacter : ${stats.contacter}</span>
-                        </div>
-
-                        ${isExpanded ? `
-                            <div style="margin-top: 15px; border-top: 1px solid #edf2f7; padding-top: 15px;">
-                                ${detailsBlockHtml}
-                                ${groupComposerHtml}
-
-                                <div style="margin-bottom: 12px;">
-                                    <input type="text" placeholder="🔍 Rechercher un contact dans cette campagne..." value="${escapeHtmlAttr(campaignSearches[eventId] || '')}" oninput="updateCampaignSearch('${eventId}', this.value)" style="margin-bottom:0; font-size:0.85rem; background:#fff;">
-                                </div>
-
-                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
-                                    <div style="display:flex; gap:10px;">
-                                        <button onclick="openAddMilitantsToCampaign('${eventId}')" class="btn-secondary" style="font-size:0.75rem; padding:6px 10px; background:var(--info); width:auto;">➕ Ajouter des contacts</button>
-                                        <button onclick="deleteCampaign('${eventId}')" class="delete-btn" style="font-size:0.75rem;">Supprimer campagne</button>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:5px;">
-                                        <label style="font-size:0.75rem; margin:0;">Trier contacts :</label>
-                                        <select onchange="sortCampaignQueue('${eventId}', this.value)" style="width:auto; margin-bottom:0; font-size:0.75rem; background:#fff; padding:4px;">
-                                            <option value="name" ${currentSort==='name'?'selected':''}>Par prénom</option>
-                                            <option value="status" ${currentSort==='status'?'selected':''}>Par statut</option>
-                                            <option value="sent" ${currentSort==='sent'?'selected':''}>Par date d'envoi</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div id="queue_container_${eventId}">${queueHtml || '<p style="font-size:0.85rem; color:var(--gray);">Aucun contact ne correspond à la recherche/filtre.</p>'}</div>
-                            </div>
-                        ` : ''}
-                    </div>`;
             });
+            container.innerHTML = renderedCardsHtml;
             if (count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
         }
 
