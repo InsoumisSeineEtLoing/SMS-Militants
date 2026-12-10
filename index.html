@@ -946,6 +946,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         let suppressCampaignsRender = false;
         let smsGateRunningEventId = null;
         let smsGateAbortRequested = false;
+        let deletedCampaignsHistory = [];
 
         function getCampaignQueue(camp) {
             if (!camp) return [];
@@ -1056,6 +1057,17 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     let rawEvents = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
                     calendarEvents = rawEvents.filter(Boolean);
                     renderCalendarEvents();
+                }
+            });
+            db.ref('deletedCampaignsHistory').on('value', (snap) => {
+                if (snap.val()) {
+                    const rawHist = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
+                    deletedCampaignsHistory = rawHist.filter(Boolean);
+                } else {
+                    deletedCampaignsHistory = [];
+                }
+                if (document.getElementById('view-campaigns')?.classList.contains('active')) {
+                    renderCampaigns();
                 }
             });
         }
@@ -2415,13 +2427,16 @@ Texte à corriger : ${baseWithoutWa || ''}`;
 
                     renderedCardsHtml += `
                         <div style="background:#fff; border:1px solid #cbd5e0; border-radius:8px; padding:15px; margin-bottom:15px;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="toggleCampaignAccordion('${eventId}')">
-                                <div>
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                                <div style="flex:1; cursor:pointer;" onclick="toggleCampaignAccordion('${eventId}')">
                                     <h3 style="margin:0; color:var(--primary-dark); font-size:1.1rem;">${escapeHtmlAttr(displayTitle)} ${isExpanded ? '▲' : '▼'}</h3>
                                     <div style="font-size:0.85rem; color:var(--gray); margin-top:2px; font-weight: 600;">📅 ${escapeHtmlAttr(camp.date || '')}</div>
                                     <div style="font-size:0.8rem; color:var(--gray);">📍 ${escapeHtmlAttr(camp.location || 'Lieu non spécifié')}</div>
                                 </div>
-                                <span class="tag ${isPast ? 'bg-gray' : 'bg-success'}" style="font-size:0.75rem; padding:5px 10px;">${isPast ? 'Passée' : 'En cours'}</span>
+                                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                    <span class="tag ${isPast ? 'bg-gray' : 'bg-success'}" style="font-size:0.75rem; padding:5px 10px;">${isPast ? 'Passée' : 'En cours'}</span>
+                                    <button type="button" onclick="event.stopPropagation(); deleteCampaign('${eventId}')" class="delete-btn" title="Supprimer cette campagne" style="font-size:0.78rem; background:#fff5f5; border:1px solid #feb2b2; border-radius:6px; padding:4px 8px;">🗑️ Supprimer</button>
+                                </div>
                             </div>
 
                             <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:5px;">
@@ -2445,7 +2460,6 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
                                         <div style="display:flex; gap:10px;">
                                             <button onclick="openAddMilitantsToCampaign('${eventId}')" class="btn-secondary" style="font-size:0.75rem; padding:6px 10px; background:var(--info); width:auto;">➕ Ajouter des contacts</button>
-                                            <button onclick="deleteCampaign('${eventId}')" class="delete-btn" style="font-size:0.75rem;">Supprimer campagne</button>
                                         </div>
                                         <div style="display:flex; align-items:center; gap:5px;">
                                             <label style="font-size:0.75rem; margin:0;">Trier contacts :</label>
@@ -2471,6 +2485,43 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             });
             container.innerHTML = renderedCardsHtml;
             if (count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
+            
+            let deletedHistoryHtml = '';
+            if (deletedCampaignsHistory && deletedCampaignsHistory.length > 0) {
+                const itemsHtml = deletedCampaignsHistory.map(entry => {
+                    const c = entry.campaign || {};
+                    const cTitle = c.originalName || c.name || 'Campagne sans titre';
+                    const cDate = c.date ? ` • 📅 ${c.date}` : '';
+                    const cLoc = c.location ? ` • 📍 ${c.location}` : '';
+                    const qLen = Array.isArray(c.queue) ? c.queue.length : (c.queue && typeof c.queue === 'object' ? Object.keys(c.queue).length : 0);
+                    return `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; flex-wrap:wrap;">
+                            <div style="font-size:0.82rem;">
+                                <strong>${escapeHtmlAttr(cTitle)}</strong>
+                                <span style="color:var(--gray);">${escapeHtmlAttr(cDate + cLoc)}</span>
+                                <span class="tag bg-gray" style="font-size:0.7rem; padding:2px 7px; margin-left:4px;">${qLen} contact${qLen > 1 ? 's' : ''}</span>
+                                <div style="font-size:0.73rem; color:var(--gray); margin-top:2px;">Supprimée le ${escapeHtmlAttr(entry.deletedAt || '')}</div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <button type="button" onclick="restoreDeletedCampaign('${escapeHtmlAttr(entry.id)}')" class="btn-secondary" style="width:auto; padding:5px 10px; font-size:0.76rem; background:var(--success);">♻️ Restaurer</button>
+                                <button type="button" onclick="removeDeletedHistoryEntry('${escapeHtmlAttr(entry.id)}')" class="delete-btn" title="Effacer cette entrée" style="font-size:0.78rem;">❌</button>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                deletedHistoryHtml = `
+                    <div style="margin-top:22px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e0; border-radius:8px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                            <strong style="font-size:0.88rem; color:#2d3748;">🗑️ Historique des campagnes supprimées (${deletedCampaignsHistory.length})</strong>
+                            <button type="button" onclick="clearDeletedCampaignsHistory()" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.72rem; background:var(--gray);">Vider l'historique</button>
+                        </div>
+                        ${itemsHtml}
+                    </div>`;
+            }
+
+            if (deletedHistoryHtml) {
+                container.innerHTML += deletedHistoryHtml;
+            }
 
             if (prevFocusId) {
                 const restoredEl = document.getElementById(prevFocusId);
@@ -2593,10 +2644,71 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             renderCampaigns();
         }
 
+        function saveDeletedCampaignsHistory() {
+            db.ref('deletedCampaignsHistory').set(deletedCampaignsHistory);
+        }
+
         function deleteCampaign(eventId) {
-            if (confirm("Supprimer cette campagne ?")) {
+            const campToDelete = campaigns[eventId];
+            if (!campToDelete) return;
+            const title = campToDelete.originalName || campToDelete.name || 'Campagne';
+            if (confirm(`Supprimer la campagne « ${title} » ? (Elle sera conservée dans l'historique des suppressions pour restauration éventuelle)`)) {
+                const now = new Date();
+                const deletedAtStr = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+                const snapshot = JSON.parse(JSON.stringify(campToDelete));
+                deletedCampaignsHistory.unshift({
+                    id: 'del_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    originalEventId: eventId,
+                    deletedAt: deletedAtStr,
+                    deletedTimestamp: now.getTime(),
+                    campaign: snapshot
+                });
+                if (deletedCampaignsHistory.length > 30) {
+                    deletedCampaignsHistory = deletedCampaignsHistory.slice(0, 30);
+                }
                 delete campaigns[eventId];
-                saveData();
+                db.ref(`campaigns/${eventId}`).remove();
+                saveDeletedCampaignsHistory();
+                renderCampaigns();
+            }
+        }
+
+        function restoreDeletedCampaign(historyId) {
+            const idx = deletedCampaignsHistory.findIndex(entry => entry && entry.id === historyId);
+            if (idx === -1) return;
+            const entry = deletedCampaignsHistory[idx];
+            const restoredCamp = JSON.parse(JSON.stringify(entry.campaign || {}));
+            let targetId = entry.originalEventId || ('restored_' + Date.now());
+            if (campaigns[targetId]) {
+                targetId = targetId + '_restored_' + Date.now();
+            }
+            campaigns[targetId] = restoredCamp;
+            getCampaignQueue(campaigns[targetId]);
+            if (typeof restoredCamp.groupDraft === 'string') {
+                groupDraftMessages[targetId] = restoredCamp.groupDraft;
+            }
+            if (restoredCamp.groupCat) {
+                groupSelectedCategories[targetId] = restoredCamp.groupCat;
+            }
+            deletedCampaignsHistory.splice(idx, 1);
+            expandedCampaigns[targetId] = true;
+            db.ref(`campaigns/${targetId}`).set(campaigns[targetId]);
+            saveDeletedCampaignsHistory();
+            renderCampaigns();
+            alert(`Campagne « ${restoredCamp.originalName || restoredCamp.name || 'Campagne'} » restaurée !`);
+        }
+
+        function removeDeletedHistoryEntry(historyId) {
+            deletedCampaignsHistory = deletedCampaignsHistory.filter(entry => entry && entry.id !== historyId);
+            saveDeletedCampaignsHistory();
+            renderCampaigns();
+        }
+
+        function clearDeletedCampaignsHistory() {
+            if (!deletedCampaignsHistory.length) return;
+            if (confirm("Vider définitivement l'historique des campagnes supprimées ?")) {
+                deletedCampaignsHistory = [];
+                saveDeletedCampaignsHistory();
                 renderCampaigns();
             }
         }
