@@ -1022,7 +1022,11 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     Object.keys(incoming).forEach(k => {
                         if (incoming[k]) {
                             getCampaignQueue(incoming[k]);
-                            if (typeof groupDraftMessages[k] === 'string' && incoming[k].groupDraft === undefined) {
+                            const activeEl = document.activeElement;
+                            const isTypingInThisDraft = activeEl && activeEl.id === `group_msg_editor_${k}`;
+                            if (isTypingInThisDraft && typeof groupDraftMessages[k] === 'string') {
+                                incoming[k].groupDraft = groupDraftMessages[k];
+                            } else if (typeof groupDraftMessages[k] === 'string' && incoming[k].groupDraft === undefined) {
                                 incoming[k].groupDraft = groupDraftMessages[k];
                             } else if (typeof incoming[k].groupDraft === 'string') {
                                 groupDraftMessages[k] = incoming[k].groupDraft;
@@ -1034,6 +1038,15 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                     });
                     campaigns = incoming;
                     if (!suppressCampaignsRender) {
+                        const activeEl = document.activeElement;
+                        const isEditingTextArea = activeEl && (
+                            (activeEl.id && activeEl.id.startsWith('group_msg_editor_')) ||
+                            (activeEl.id && activeEl.id.startsWith('msg_editor_'))
+                        );
+                        if (isEditingTextArea) {
+                            // Ne pas détruire le textarea pendant la saisie : garder le focus, le curseur et le scroll intact
+                            return;
+                        }
                         renderUI();
                     }
                 }
@@ -1973,7 +1986,24 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         }
 
         function updateGroupDraftText(eventId, newText) {
-            persistGroupDraft(eventId, newText);
+            groupDraftMessages[eventId] = newText;
+            if (campaigns[eventId]) {
+                campaigns[eventId].groupDraft = newText;
+            }
+        }
+
+        function saveGroupDraftManual(eventId) {
+            const ta = document.getElementById(`group_msg_editor_${eventId}`);
+            const text = ta ? ta.value : (groupDraftMessages[eventId] || '');
+            const sel = document.getElementById(`group_cat_select_${eventId}`);
+            const catKey = sel ? sel.value : groupSelectedCategories[eventId];
+            persistGroupDraft(eventId, text, catKey);
+            const btn = document.getElementById(`save_group_draft_btn_${eventId}`);
+            if (btn) {
+                const prev = btn.textContent;
+                btn.textContent = "✅ Enregistré !";
+                setTimeout(() => { btn.textContent = prev; }, 1500);
+            }
         }
 
         function generateGroupMessage(eventId, useAI = false) {
@@ -2260,6 +2290,13 @@ Texte à corriger : ${baseWithoutWa || ''}`;
         function renderCampaigns() {
             const container = document.getElementById('campaigns-container');
             if (!container) return;
+
+            const activeEl = document.activeElement;
+            const prevFocusId = (activeEl && activeEl.tagName === 'TEXTAREA' && activeEl.id) ? activeEl.id : null;
+            const prevSelStart = prevFocusId ? activeEl.selectionStart : null;
+            const prevSelEnd = prevFocusId ? activeEl.selectionEnd : null;
+            const prevScrollY = window.scrollY;
+
             container.innerHTML = '';
 
             if (!campaigns || Object.keys(campaigns).length === 0) {
@@ -2341,6 +2378,9 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                                     </div>
                                 </div>
                                 <textarea id="group_msg_editor_${eventId}" class="msg-editor-textarea" placeholder="Message groupé..." oninput="updateGroupDraftText('${eventId}', this.value)">${escapeHtmlAttr(currentGroupText)}</textarea>
+                                <div style="margin-bottom:8px;">
+                                    <button type="button" id="save_group_draft_btn_${eventId}" onclick="saveGroupDraftManual('${eventId}')" class="btn-secondary" style="padding: 6px; font-size: 0.78rem; background: var(--info);">💾 Enregistrer les modifications</button>
+                                </div>
                                 <div style="display:flex; gap:5px; margin-bottom:8px;">
                                     <select id="group_cat_select_${eventId}" onchange="onGroupCategoryChange('${eventId}', this.value)" style="margin-bottom:0; font-size:0.8rem; background:#fff;">${groupCatOptions}</select>
                                     <button onclick="generateGroupMessage('${eventId}', false)" class="btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Générer</button>
@@ -2431,6 +2471,21 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             });
             container.innerHTML = renderedCardsHtml;
             if (count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
+
+            if (prevFocusId) {
+                const restoredEl = document.getElementById(prevFocusId);
+                if (restoredEl && document.activeElement !== restoredEl) {
+                    try {
+                        restoredEl.focus({ preventScroll: true });
+                        if (typeof prevSelStart === 'number' && typeof prevSelEnd === 'number') {
+                            restoredEl.setSelectionRange(prevSelStart, prevSelEnd);
+                        }
+                    } catch (_) {}
+                }
+                if (Math.abs(window.scrollY - prevScrollY) > 2) {
+                    window.scrollTo({ top: prevScrollY, behavior: 'instant' });
+                }
+            }
         }
 
         function removeMilitantFromCampaign(eventId, index) {
