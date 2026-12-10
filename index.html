@@ -1063,8 +1063,15 @@ Texte à corriger : ${baseWithoutWa || ''}`;
                 if (snap.val()) {
                     const rawHist = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
                     deletedCampaignsHistory = rawHist.filter(Boolean);
+                    try {
+                        localStorage.setItem('sms_militants_deleted_campaigns', JSON.stringify(deletedCampaignsHistory));
+                    } catch (_) {}
                 } else {
-                    deletedCampaignsHistory = [];
+                    const localHist = loadLocalDeletedHistory();
+                    deletedCampaignsHistory = localHist;
+                    if (localHist.length > 0) {
+                        db.ref('deletedCampaignsHistory').set(localHist);
+                    }
                 }
                 if (document.getElementById('view-campaigns')?.classList.contains('active')) {
                     renderCampaigns();
@@ -2312,7 +2319,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             container.innerHTML = '';
 
             if (!campaigns || Object.keys(campaigns).length === 0) {
-                container.innerHTML = '<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne active.</p>';
+                container.innerHTML = '<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne active.</p>' + buildDeletedCampaignsHistoryHtml();
                 return;
             }
 
@@ -2486,42 +2493,7 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             container.innerHTML = renderedCardsHtml;
             if (count === 0) container.innerHTML = `<p style="font-size:0.85rem; color: var(--gray);">Aucune campagne ${currentCampTab === 'current' ? 'en cours' : 'passée'}.</p>`;
             
-            let deletedHistoryHtml = '';
-            if (deletedCampaignsHistory && deletedCampaignsHistory.length > 0) {
-                const itemsHtml = deletedCampaignsHistory.map(entry => {
-                    const c = entry.campaign || {};
-                    const cTitle = c.originalName || c.name || 'Campagne sans titre';
-                    const cDate = c.date ? ` • 📅 ${c.date}` : '';
-                    const cLoc = c.location ? ` • 📍 ${c.location}` : '';
-                    const qLen = Array.isArray(c.queue) ? c.queue.length : (c.queue && typeof c.queue === 'object' ? Object.keys(c.queue).length : 0);
-                    return `
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; flex-wrap:wrap;">
-                            <div style="font-size:0.82rem;">
-                                <strong>${escapeHtmlAttr(cTitle)}</strong>
-                                <span style="color:var(--gray);">${escapeHtmlAttr(cDate + cLoc)}</span>
-                                <span class="tag bg-gray" style="font-size:0.7rem; padding:2px 7px; margin-left:4px;">${qLen} contact${qLen > 1 ? 's' : ''}</span>
-                                <div style="font-size:0.73rem; color:var(--gray); margin-top:2px;">Supprimée le ${escapeHtmlAttr(entry.deletedAt || '')}</div>
-                            </div>
-                            <div style="display:flex; align-items:center; gap:6px;">
-                                <button type="button" onclick="restoreDeletedCampaign('${escapeHtmlAttr(entry.id)}')" class="btn-secondary" style="width:auto; padding:5px 10px; font-size:0.76rem; background:var(--success);">♻️ Restaurer</button>
-                                <button type="button" onclick="removeDeletedHistoryEntry('${escapeHtmlAttr(entry.id)}')" class="delete-btn" title="Effacer cette entrée" style="font-size:0.78rem;">❌</button>
-                            </div>
-                        </div>`;
-                }).join('');
-
-                deletedHistoryHtml = `
-                    <div style="margin-top:22px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e0; border-radius:8px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-                            <strong style="font-size:0.88rem; color:#2d3748;">🗑️ Historique des campagnes supprimées (${deletedCampaignsHistory.length})</strong>
-                            <button type="button" onclick="clearDeletedCampaignsHistory()" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.72rem; background:var(--gray);">Vider l'historique</button>
-                        </div>
-                        ${itemsHtml}
-                    </div>`;
-            }
-
-            if (deletedHistoryHtml) {
-                container.innerHTML += deletedHistoryHtml;
-            }
+            container.innerHTML += buildDeletedCampaignsHistoryHtml();
 
             if (prevFocusId) {
                 const restoredEl = document.getElementById(prevFocusId);
@@ -2644,7 +2616,63 @@ Texte à corriger : ${baseWithoutWa || ''}`;
             renderCampaigns();
         }
 
+        function loadLocalDeletedHistory() {
+            try {
+                const raw = localStorage.getItem('sms_militants_deleted_campaigns');
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function buildDeletedCampaignsHistoryHtml() {
+            const histList = Array.isArray(deletedCampaignsHistory)
+                ? deletedCampaignsHistory
+                : (deletedCampaignsHistory && typeof deletedCampaignsHistory === 'object' ? Object.values(deletedCampaignsHistory).filter(Boolean) : []);
+            if (!histList.length) {
+                return `
+                    <div style="margin-top:22px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+                        <strong style="font-size:0.86rem; color:#4a5568;">🗑️ Historique des campagnes supprimées (0)</strong>
+                        <div style="font-size:0.78rem; color:var(--gray); margin-top:4px;">Aucune campagne supprimée enregistrée pour le moment.</div>
+                    </div>`;
+            }
+            const itemsHtml = histList.map(entry => {
+                const c = entry.campaign || {};
+                const cTitle = c.originalName || c.name || 'Campagne sans titre';
+                const cDate = c.date ? ` • 📅 ${c.date}` : '';
+                const cLoc = c.location ? ` • 📍 ${c.location}` : '';
+                const qLen = Array.isArray(c.queue) ? c.queue.length : (c.queue && typeof c.queue === 'object' ? Object.keys(c.queue).length : 0);
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:#fff; border:1px solid #cbd5e0; border-radius:6px; margin-bottom:6px; flex-wrap:wrap;">
+                        <div style="font-size:0.82rem;">
+                            <strong>${escapeHtmlAttr(cTitle)}</strong>
+                            <span style="color:var(--gray);">${escapeHtmlAttr(cDate + cLoc)}</span>
+                            <span class="tag bg-gray" style="font-size:0.7rem; padding:2px 7px; margin-left:4px;">${qLen} contact${qLen > 1 ? 's' : ''}</span>
+                            <div style="font-size:0.73rem; color:var(--gray); margin-top:2px;">Supprimée le ${escapeHtmlAttr(entry.deletedAt || '')}</div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" onclick="restoreDeletedCampaign('${escapeHtmlAttr(entry.id)}')" class="btn-secondary" style="width:auto; padding:5px 10px; font-size:0.76rem; background:var(--success);">♻️ Restaurer</button>
+                            <button type="button" onclick="removeDeletedHistoryEntry('${escapeHtmlAttr(entry.id)}')" class="delete-btn" title="Effacer cette entrée" style="font-size:0.78rem;">❌</button>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            return `
+                <div style="margin-top:22px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e0; border-radius:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                        <strong style="font-size:0.88rem; color:#2d3748;">🗑️ Historique des campagnes supprimées (${histList.length})</strong>
+                        <button type="button" onclick="clearDeletedCampaignsHistory()" class="btn-secondary" style="width:auto; padding:4px 8px; font-size:0.72rem; background:var(--gray);">Vider l'historique</button>
+                    </div>
+                    ${itemsHtml}
+                </div>`;
+        }
+
         function saveDeletedCampaignsHistory() {
+            try {
+                localStorage.setItem('sms_militants_deleted_campaigns', JSON.stringify(deletedCampaignsHistory));
+            } catch (_) {}
             db.ref('deletedCampaignsHistory').set(deletedCampaignsHistory);
         }
 
